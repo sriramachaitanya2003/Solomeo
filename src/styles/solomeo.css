@@ -23,11 +23,14 @@ body,
 #root {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   background: var(--bg-obsidian);
   color: var(--cream);
   font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
 
@@ -35,6 +38,8 @@ body,
   position: fixed;
   inset: 0;
   z-index: 0;
+  touch-action: none;
+  overscroll-behavior: none;
   opacity: 0;
   transition: opacity 1.35s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -933,10 +938,87 @@ body,
 }
 
 @media (max-width: 960px) {
-  .focus-col-left { left: 20px; top: auto; bottom: 130px; transform: none; width: 42vw; }
-  .focus-col-right { right: 20px; top: auto; bottom: 130px; transform: none; width: 44vw; }
-  .focus-story { font-size: 15px; }
-  .focus-hint { display: none; }
+  /* Transform desktop side-columns into a sleek mobile frosted-glass editorial sheet below the 3D frame! */
+  .focus-hud {
+    background: linear-gradient(180deg, rgba(6, 7, 10, 0.22) 0%, transparent 40%, rgba(6, 7, 10, 0.88) 72%, rgba(6, 7, 10, 0.96) 100%);
+  }
+
+  .focus-close-bar {
+    top: max(16px, env(safe-area-inset-top));
+    right: 16px;
+    gap: 8px;
+  }
+
+  .focus-esc-key {
+    display: none;
+  }
+
+  .focus-col-left {
+    left: 16px;
+    right: 16px;
+    top: auto;
+    bottom: calc(168px + env(safe-area-inset-bottom));
+    transform: none;
+    width: auto;
+    animation: none;
+  }
+
+  .focus-year {
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+
+  .focus-title {
+    font-size: 22px;
+    line-height: 1.15;
+  }
+
+  .focus-meta {
+    margin-top: 6px;
+    font-size: 11px;
+    line-height: 1.4;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+
+  .focus-col-right {
+    left: 16px;
+    right: 16px;
+    top: auto;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    transform: none;
+    width: auto;
+    max-height: 140px;
+    overflow-y: auto;
+    animation: none;
+    padding-top: 10px;
+    border-top: 1px solid rgba(232, 220, 196, 0.16);
+  }
+
+  .focus-story {
+    font-size: 15px;
+    line-height: 1.42;
+  }
+
+  .focus-story::first-letter {
+    font-size: 32px;
+    padding-right: 7px;
+    padding-top: 2px;
+  }
+
+  .focus-palette {
+    margin-top: 8px;
+    font-size: 11px;
+  }
+
+  .focus-link {
+    margin-top: 10px;
+  }
+
+  .focus-hint {
+    display: none;
+  }
 }
 
 /* Bottom rail */
@@ -1366,16 +1448,104 @@ body,
 }
 
 @media (max-width: 900px) {
-  .top-nav { padding: 20px 20px; }
-  .nav-group { gap: 16px; }
-  .nav-emblem-year { font-size: 28px; }
-  .film-copy { left: 24px; right: 24px; bottom: 96px; }
-  .film-year { right: 24px; top: 24px; }
-  .film-controls { left: 24px; right: 24px; }
-  .modal-card { grid-template-columns: 1fr; }
-  .modal-image-col { min-height: 240px; max-height: 36vh; }
-  .modal-info-col { padding: 26px 22px; }
-  .archive-overlay { padding: 80px 20px 20px; }
-  .archive-carousel { height: 280px; }
-  .archive-card { width: 200px; height: 250px; }
+  /* Navigation with safe-area padding */
+  .top-nav {
+    padding: max(14px, env(safe-area-inset-top)) 16px 10px;
+    align-items: center;
+  }
+  .nav-group { gap: 14px; }
+  .nav-link { font-size: 10px; letter-spacing: 0.1em; padding: 8px 2px; }
+  .nav-emblem-year { font-size: 24px; }
+  .nav-emblem-sub { font-size: 8px; letter-spacing: 0.2em; }
+
+  /* Landing Portal balanced cleanly for portrait phone screens */
+  .olive-photo-wrap {
+    width: 48vw;
+    top: -4%;
+    opacity: 0.72;
+  }
+  .olive-photo-wrap.olive-left { left: -16vw; }
+  .olive-photo-wrap.olive-right { right: -16vw; }
+  .portal-hero-year { font-size: clamp(68px, 19vw, 96px); margin-bottom: 4px; }
+  .portal-hero-rule { gap: 12px; font-size: 9.5px; letter-spacing: 0.24em; }
+  .portal-hero-rule::before,
+  .portal-hero-rule::after { width: 32px; }
+  .portal-hero-brand { font-size: clamp(20px, 6.2vw, 30px); letter-spacing: 0.12em; }
+  .portal-hero-enter { width: 118px; height: 118px; margin-top: 28px; font-size: 12px; }
+  .portal-hero-sound { margin-top: 18px; padding: 7px 16px; font-size: 10.5px; }
+  .portal-hero-foot {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    font-size: 9.5px;
+    padding: 0 20px;
+    line-height: 1.4;
+  }
+
+  /* Video Film Overlay */
+  .film-year {
+    right: 20px;
+    top: max(18px, env(safe-area-inset-top));
+    font-size: clamp(48px, 14vw, 72px);
+  }
+  .film-copy {
+    left: 20px;
+    right: 20px;
+    bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+  .film-title { font-size: clamp(22px, 6vw, 30px); }
+  .film-caption { font-size: 17px; line-height: 1.38; }
+  .film-controls {
+    left: 20px;
+    right: 20px;
+    bottom: max(20px, env(safe-area-inset-bottom));
+    gap: 14px;
+  }
+  .film-skip-btn { padding: 10px 18px; font-size: 10px; white-space: nowrap; }
+
+  /* Gallery HUD & Salon Overlay */
+  .wing-banner { width: 90vw; padding: 0 12px; }
+  .wing-eyebrow { font-size: 9.5px; letter-spacing: 0.24em; }
+  .wing-title { font-size: clamp(26px, 8.5vw, 42px); }
+  .wing-sub { font-size: 11px; letter-spacing: 0.14em; }
+  .salon-card {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    width: 92vw;
+  }
+  .salon-title { font-size: clamp(22px, 6.8vw, 32px); }
+  .salon-body { font-size: 16px; line-height: 1.42; }
+  .hover-pill { display: none; }
+
+  /* Bottom Rail */
+  .bottom-rail {
+    left: 18px;
+    right: 18px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .rail-pill { font-size: 9px; letter-spacing: 0.14em; gap: 10px; }
+  .rail-track { width: 64px; }
+
+  /* Archive Carousel */
+  .archive-overlay {
+    padding: max(68px, calc(env(safe-area-inset-top) + 52px)) 18px max(18px, env(safe-area-inset-bottom));
+  }
+  .archive-header { flex-direction: column; gap: 8px; }
+  .archive-meta-left { flex-direction: column; gap: 4px; }
+  .archive-year { font-size: 46px; }
+  .archive-title { font-size: 19px; }
+  .archive-sub { font-size: 11.5px; margin-top: 2px; }
+  .archive-carousel { height: 245px; }
+  .archive-card { width: 176px; height: 220px; border-width: 4px; }
+  .archive-tick-year { font-size: 9px; bottom: -26px; }
+  .archive-footer { flex-direction: column; gap: 6px; margin-top: 26px; font-size: 10px; }
+
+  /* Closing Quote */
+  .quote-screen { padding: 84px 24px max(24px, env(safe-area-inset-bottom)); }
+  .quote-text { font-size: clamp(20px, 6vw, 30px); }
+  .quote-footer { flex-direction: column; gap: 12px; align-items: center; text-align: center; }
+
+  /* Archive Monograph Modal */
+  .modal-backdrop { padding: 14px; }
+  .modal-card { grid-template-columns: 1fr; max-height: 92dvh; }
+  .modal-image-col { min-height: 220px; max-height: 36dvh; }
+  .modal-info-col { padding: 22px 20px; }
+  .modal-specs { grid-template-columns: 1fr 1fr; gap: 12px; }
 }

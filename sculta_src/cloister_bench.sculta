@@ -1,0 +1,24 @@
+# Minimalist Renaissance-Italian Monolithic Travertine Museum Bench (Z-up, meters)
+# Exact serene silhouette: thick beveled limestone slab on two recessed square stone slab legs
+# Width: 3.10m, Depth: 0.74m, Height: 0.56m
+
+_seat_w = 3.10
+_seat_d = 0.74
+_seat_h = 0.14
+_leg_h = 0.42
+
+# Two sturdy monolithic recessed square travertine slab legs
+leg_l = box(0.24, 0.56, _leg_h, at=(-1.04, 0, 0), z0=0)
+  | bevel(vertical, 0.015, segs=2)
+  | bevel(bottom_rim, 0.012, segs=1)
+  | mat("travertine_dark", color=(0.64, 0.56, 0.46), metallic=0.0, roughness=0.72)
+
+leg_r = box(0.24, 0.56, _leg_h, at=(1.04, 0, 0), z0=0)
+  | bevel(vertical, 0.015, segs=2)
+  | bevel(bottom_rim, 0.012, segs=1)
+  | mat("travertine_dark", color=(0.64, 0.56, 0.46), metallic=0.0, roughness=0.72)
+
+# Thick beveled honed Roman travertine seat slab
+seat = box(_seat_w, _seat_d, _seat_h, at=(0, 0, 0), z0=_leg_h)
+  | bevel(all, 0.022, segs=2)
+  | mat("travertine", color=(0.76, 0.68, 0.57), metallic=0.0, roughness=0.58)

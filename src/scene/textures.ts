@@ -314,6 +314,178 @@ export function createNeroMarquinaOverlayTexture(): THREE.CanvasTexture {
   return makeTex(c, 1, 6, true);
 }
 
+/** Warm aged Umbrian ashlar limestone PBR textures for the vaulted cloister piers, arches & walls */
+export function createCloisterStoneTextures(repeatX = 2, repeatY = 2): {
+  map: THREE.CanvasTexture;
+  normalMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+  aoMap: THREE.CanvasTexture;
+} {
+  const size = 1024;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+
+  const h = document.createElement('canvas');
+  h.width = size;
+  h.height = size;
+  const htx = h.getContext('2d')!;
+
+  const r = document.createElement('canvas');
+  r.width = size;
+  r.height = size;
+  const rtx = r.getContext('2d')!;
+
+  const ao = document.createElement('canvas');
+  ao.width = size;
+  ao.height = size;
+  const aotx = ao.getContext('2d')!;
+
+  // Warm shadowed mortar bed
+  ctx.fillStyle = '#4e4439';
+  ctx.fillRect(0, 0, size, size);
+  htx.fillStyle = '#383838';
+  htx.fillRect(0, 0, size, size);
+  rtx.fillStyle = '#e0e0e0';
+  rtx.fillRect(0, 0, size, size);
+  aotx.fillStyle = '#888888';
+  aotx.fillRect(0, 0, size, size);
+
+  const rows = 8;
+  const cols = 4;
+  const rh = size / rows;
+  const cw = size / cols;
+  const gap = 5;
+
+  for (let row = 0; row < rows; row++) {
+    const off = row % 2 === 0 ? 0 : cw * 0.5;
+    for (let col = -1; col <= cols; col++) {
+      const bx = col * cw + off + gap / 2;
+      const by = row * rh + gap / 2;
+      const bw = cw - gap;
+      const bh = rh - gap;
+
+      const s1 = hash2(col * 7 + 13, row * 11 + 5);
+      const s2 = hash2(col * 17 + 3, row * 5 + 23);
+      const baseR = Math.round(134 + s1 * 38 + (s2 - 0.5) * 14);
+      const baseG = Math.round(118 + s1 * 34 + (s2 - 0.5) * 12);
+      const baseB = Math.round(98 + s1 * 28 + (s2 - 0.5) * 10);
+
+      ctx.fillStyle = `rgb(${baseR},${baseG},${baseB})`;
+      ctx.fillRect(bx, by, bw, bh);
+
+      // Soft stone bevel highlight & bottom darkening
+      const grad = ctx.createLinearGradient(bx, by, bx, by + bh);
+      grad.addColorStop(0, 'rgba(255, 244, 222, 0.14)');
+      grad.addColorStop(0.5, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, 'rgba(28, 22, 16, 0.24)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(bx, by, bw, bh);
+
+      // Organic travertine sedimentary striations & pitting
+      for (let i = 0; i < 42; i++) {
+        const vx = bx + hash2(row * 90 + col * 19 + i, 1.3) * bw;
+        const vy = by + hash2(row * 90 + col * 19 + i, 4.7) * bh;
+        const vw = 12 + hash2(i, row + col) * 76;
+        const vh = 1 + hash2(i + 5, row) * 3.2;
+        const dark = hash2(i, col * 3 + row) > 0.48;
+        ctx.fillStyle = dark ? 'rgba(54, 44, 34, 0.16)' : 'rgba(232, 218, 194, 0.12)';
+        ctx.fillRect(vx, vy, Math.min(vw, bx + bw - vx), vh);
+      }
+
+      const hv = Math.round(148 + s1 * 56);
+      htx.fillStyle = `rgb(${hv},${hv},${hv})`;
+      htx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
+
+      const rv = Math.round(168 + s2 * 54);
+      rtx.fillStyle = `rgb(${rv},${rv},${rv})`;
+      rtx.fillRect(bx, by, bw, bh);
+
+      aotx.fillStyle = '#f8f8f8';
+      aotx.fillRect(bx + 6, by + 6, bw - 12, bh - 12);
+    }
+  }
+
+  // Soft aged limestone cloud patina
+  for (let i = 0; i < 200; i++) {
+    const x = hash2(i, 3.3) * size;
+    const y = hash2(i, 8.7) * size;
+    const rad = 40 + hash2(i, 2.1) * 140;
+    const n = fbm(i * 0.2, 1.5);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, n > 0.5 ? 'rgba(38, 30, 22, 0.11)' : 'rgba(226, 210, 182, 0.08)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+
+  const norm = heightCanvasToNormalCanvas(h, 2.6);
+  return {
+    map: makeTex(c, repeatX, repeatY, true),
+    normalMap: makeTex(norm, repeatX, repeatY),
+    roughnessMap: makeTex(r, repeatX, repeatY),
+    aoMap: makeTex(ao, repeatX, repeatY),
+  };
+}
+
+/** Semi-transparent warm waxed Roman limestone slab overlay resting above full-width Planar Reflector */
+export function createTravertineFloorOverlayTexture(): THREE.CanvasTexture {
+  const size = 1024;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+
+  // Base warm taupe-stone translucency so full-width stone arches & sunlit village reflect gracefully!
+  ctx.fillStyle = 'rgba(72, 60, 48, 0.54)';
+  ctx.fillRect(0, 0, size, size);
+
+  const rows = 4;
+  const cols = 4;
+  const rh = size / rows;
+  const cw = size / cols;
+
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const s = hash2(col * 9 + 1, row * 5 + 7);
+      const r = Math.round(92 + s * 34);
+      const g = Math.round(78 + s * 28);
+      const b = Math.round(62 + s * 24);
+      ctx.fillStyle = `rgba(${r},${g},${b},0.48)`;
+      ctx.fillRect(col * cw + 2, row * rh + 2, cw - 4, rh - 4);
+    }
+  }
+
+  // Large honed stone slab seams
+  ctx.strokeStyle = 'rgba(28, 22, 16, 0.62)';
+  ctx.lineWidth = 3;
+  for (let i = 0; i <= 4; i++) {
+    const p = i * (size / 4);
+    ctx.beginPath();
+    ctx.moveTo(0, p);
+    ctx.lineTo(size, p);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(p, 0);
+    ctx.lineTo(p, size);
+    ctx.stroke();
+  }
+
+  // Delicate natural stone mineral veins
+  for (let i = 0; i < 64; i++) {
+    const y = hash2(i, 4.1) * size;
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(218, 196, 160, 0.14)' : 'rgba(42, 34, 24, 0.14)';
+    ctx.lineWidth = 1 + hash2(i, 9.2) * 3.5;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(size * 0.35, y + 18, size * 0.68, y - 16, size, y + 6);
+    ctx.stroke();
+  }
+
+  return makeTex(c, 3, 9, true);
+}
+
 /** Fine woven cashmere knit bump texture for physical sheen garments */
 export function createCashmereWeaveBump(): THREE.CanvasTexture {
   const size = 256;

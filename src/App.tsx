@@ -29,8 +29,15 @@ export default function App() {
   const audioRef = useRef<SolomeoAudio | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const scrollTargetRef = useRef(0);
-  const touchYRef = useRef<number | null>(null);
+  const touchPosRef = useRef<{ x: number; y: number } | null>(null);
+  const touchVelYRef = useRef(0);
+  const archiveTouchXRef = useRef<number | null>(null);
   const transitionTimerRef = useRef<number | null>(null);
+  const [isTouchDevice, setIsTouchDevice] = useState(false);
+
+  useEffect(() => {
+    setIsTouchDevice('ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900);
+  }, []);
 
   const [stage, setStage] = useState<Stage>('portal');
   const [soundOn, setSoundOn] = useState(false);
@@ -165,17 +172,65 @@ export default function App() {
     };
 
     const onTouchStart = (e: TouchEvent) => {
-      touchYRef.current = e.touches[0]?.clientY ?? null;
+      const t = e.touches[0];
+      if (!t) return;
+      if (archiveOpen) {
+        archiveTouchXRef.current = t.clientX;
+        return;
+      }
+      touchPosRef.current = { x: t.clientX, y: t.clientY };
+      touchVelYRef.current = 0;
     };
 
     const onTouchMove = (e: TouchEvent) => {
-      if (touchYRef.current === null || selectedLook || focusedLook || archiveOpen || stage !== 'gallery') return;
-      const curY = e.touches[0]?.clientY ?? touchYRef.current;
-      const dy = touchYRef.current - curY;
-      touchYRef.current = curY;
-      const next = Math.max(0, Math.min(1, scrollTargetRef.current + dy * 0.0014));
+      if (selectedLook || focusedLook) return;
+      const t = e.touches[0];
+      if (!t) return;
+
+      // Swipe left/right cleanly through the Lookbook Archive carousel on mobile!
+      if (archiveOpen && archiveTouchXRef.current !== null) {
+        const dx = t.clientX - archiveTouchXRef.current;
+        if (Math.abs(dx) > 48) {
+          archiveTouchXRef.current = t.clientX;
+          setArchiveIdx((i) => Math.max(0, Math.min(ARCHIVE_LOOKS.length - 1, i + (dx < 0 ? 1 : -1))));
+        }
+        return;
+      }
+
+      if (!touchPosRef.current || stage !== 'gallery') return;
+      e.preventDefault();
+      const dx = t.clientX - touchPosRef.current.x;
+      const dy = touchPosRef.current.y - t.clientY;
+      touchPosRef.current = { x: t.clientX, y: t.clientY };
+
+      // Vertical swipe walks forward/backward along the gallery with gentle inertial momentum
+      const walkStep = dy * 0.00175;
+      touchVelYRef.current = walkStep;
+      const next = Math.max(0, Math.min(1, scrollTargetRef.current + walkStep));
       scrollTargetRef.current = next;
       sceneRef.current?.setScrollTarget(next);
+
+      // Horizontal swipe smoothly rotates the camera left/right to inspect walls, racks, coats & models!
+      sceneRef.current?.addLookDelta(dx * 0.0048, 0);
+    };
+
+    const onTouchEnd = () => {
+      archiveTouchXRef.current = null;
+      touchPosRef.current = null;
+      // Smooth coasting momentum after releasing vertical swipe
+      if (stage === 'gallery' && !focusedLook && !archiveOpen && Math.abs(touchVelYRef.current) > 0.002) {
+        let v = touchVelYRef.current * 0.85;
+        const coast = () => {
+          if (Math.abs(v) < 0.0004) return;
+          const next = Math.max(0, Math.min(1, scrollTargetRef.current + v));
+          scrollTargetRef.current = next;
+          sceneRef.current?.setScrollTarget(next);
+          v *= 0.88;
+          requestAnimationFrame(coast);
+        };
+        requestAnimationFrame(coast);
+      }
+      touchVelYRef.current = 0;
     };
 
     const onKey = (e: KeyboardEvent) => {
@@ -205,12 +260,14 @@ export default function App() {
 
     window.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('touchstart', onTouchStart, { passive: true });
-    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('wheel', onWheel);
       window.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('keydown', onKey);
     };
   }, [stage, archiveOpen, selectedLook, focusedLook, closeFocusedLook]);
@@ -223,6 +280,9 @@ export default function App() {
   const jumpToScroll = useCallback((val: number) => {
     setArchiveOpen(false);
     setSelectedLook(null);
+    setFocusedLook(null);
+    sceneRef.current?.focusLook(null);
+    sceneRef.current?.resetLook();
     videoRef.current?.pause();
     setStage('gallery');
     scrollTargetRef.current = val;
@@ -425,7 +485,7 @@ export default function App() {
       {/* Bottom floating gallery rail */}
       <footer className={`bottom-rail ${stage === 'gallery' && !archiveOpen && !showQuote && !focusedLook ? 'visible' : ''}`}>
         <div className="rail-pill">
-          <span>{isSalon ? 'Private Salon' : 'Scroll to stroll'}</span>
+          <span>{isSalon ? 'Drag to look · Salon' : isTouchDevice ? 'Swipe to walk · Look around' : 'Scroll to walk · Drag to look'}</span>
           <span className="rail-track">
             <span className="rail-bar" style={{ width: `${Math.round(progress * 100)}%` }} />
           </span>
@@ -458,8 +518,8 @@ export default function App() {
           {ARCHIVE_LOOKS.map((look, i) => {
             const offset = i - archiveIdx;
             if (Math.abs(offset) > 3) return null;
-            const tx = offset * 246;
-            const tz = -Math.abs(offset) * 165;
+            const tx = offset * (isTouchDevice ? 148 : 246);
+            const tz = -Math.abs(offset) * (isTouchDevice ? 120 : 165);
             const ry = offset === 0 ? 0 : offset < 0 ? 22 : -22;
             const scale = offset === 0 ? 1.07 : Math.max(0.68, 0.9 - Math.abs(offset) * 0.08);
             const opacity = offset === 0 ? 1 : Math.max(0.28, 0.78 - Math.abs(offset) * 0.22);

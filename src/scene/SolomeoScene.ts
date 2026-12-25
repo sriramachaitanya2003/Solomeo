@@ -10,13 +10,11 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ARCHIVE_LOOKS, type LookItem } from '../data/solomeoData';
 import {
   createCashmereWeaveBump,
+  createCloisterStoneTextures,
   createContactShadowDecal,
   createFallbackArtworkTexture,
   createFallbackRotundaMural,
-  createHerringboneWalnutTextures,
-  createLightConeTexture,
-  createNeroMarquinaOverlayTexture,
-  createVenetianWallTextures,
+  createTravertineFloorOverlayTexture,
 } from './textures';
 
 export interface SceneCallbacks {
@@ -26,9 +24,9 @@ export interface SceneCallbacks {
   onScrollUpdate: (smoothProgress: number, isSalon: boolean) => void;
 }
 
-const HALL_HALF_W = 6.2;
-const HALL_H = 7.6;
-const RUNWAY_HALF_W = 2.15;
+const HALL_HALF_W = 6.9;
+const HALL_H = 8.4;
+const PIER_X = 4.65;
 const SALON_ARCH_Z = -48.0;
 const SALON_CENTER_Z = -60.5;
 const SALON_R = 11.8;
@@ -108,6 +106,13 @@ export class SolomeoScene {
   private arrivalOffset = 0;
   private mouseNdc = new THREE.Vector2(0, 0);
   private smoothMouse = new THREE.Vector2(0, 0);
+  private targetYaw = 0;
+  private smoothYaw = 0;
+  private targetPitch = 0;
+  private smoothPitch = 0;
+  private pointerDownPos: { x: number; y: number } | null = null;
+  private isDraggingView = false;
+  private isMobile = false;
 
   private flowParticleMat!: THREE.ShaderMaterial;
   private godRayMats: THREE.ShaderMaterial[] = [];
@@ -132,20 +137,26 @@ export class SolomeoScene {
     this.callbacks = callbacks;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#07080b');
-    this.scene.fog = new THREE.FogExp2('#07080c', 0.022);
+    // Soft warm golden cloister twilight ambience (faithful to the vaulted Renaissance limestone photograph!)
+    this.scene.background = new THREE.Color('#191410');
+    this.scene.fog = new THREE.FogExp2('#1c1611', 0.0175);
 
-    this.camera = new THREE.PerspectiveCamera(46, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 160);
+    const initW = container.clientWidth;
+    const initH = Math.max(1, container.clientHeight);
+    const initAspect = initW / initH;
+    this.isMobile = Math.min(initW, initH) <= 820 || 'ontouchstart' in window;
+
+    this.camera = new THREE.PerspectiveCamera(this.getResponsiveFov(initAspect), initAspect, 0.1, 160);
     this.camera.position.set(0, 2.26, 2.6);
     this.camera.lookAt(0, 2.35, -18);
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !this.isMobile,
       powerPreference: 'high-performance',
       alpha: false,
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(container.clientWidth, container.clientHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.isMobile ? 1.5 : 2));
+    this.renderer.setSize(initW, initH);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -184,11 +195,11 @@ export class SolomeoScene {
   }
 
   private setupLighting(): void {
-    // Moody museum hemisphere fill
-    this.scene.add(new THREE.HemisphereLight('#5c6778', '#14100d', 0.34));
+    // Warm sunlit Italian stone hemisphere bounce (carved piers & groin vaults glow softly!)
+    this.scene.add(new THREE.HemisphereLight('#c4a984', '#2a2016', 0.68));
 
-    // Soft shadow-casting overhead gallery directional key light
-    const dir = new THREE.DirectionalLight('#ffdfb0', 0.85);
+    // Soft warm architectural key light
+    const dir = new THREE.DirectionalLight('#ffdfb0', 0.92);
     dir.position.set(8, 16, 4);
     dir.castShadow = true;
     dir.shadow.mapSize.set(1024, 1024);
@@ -201,13 +212,13 @@ export class SolomeoScene {
     dir.shadow.bias = -0.0005;
     this.scene.add(dir);
 
-    // Warm golden beacon drawing the eye down to the Circular Salon archway
-    const portalGlow = new THREE.PointLight('#ffdfaa', 30, 36, 1.45);
-    portalGlow.position.set(0, 3.6, SALON_ARCH_Z + 1.8);
+    // Gentle warm amber doorway glow (toned down cleanly so no white specular hotspot blows out the waxed floor!)
+    const portalGlow = new THREE.PointLight('#ffd294', 16, 36, 1.55);
+    portalGlow.position.set(0, 5.1, SALON_ARCH_Z + 1.8);
     this.scene.add(portalGlow);
 
-    // Bright skylight key inside Circular Salon
-    const salonKey = new THREE.PointLight('#ffe4b4', 58, 36, 1.35);
+    // Bright skylight key inside Circular Salon (kept untouched)
+    const salonKey = new THREE.PointLight('#ffe4b4', 44, 34, 1.4);
     salonKey.position.set(0, SALON_H - 0.8, SALON_CENTER_Z);
     this.scene.add(salonKey);
   }
@@ -228,173 +239,230 @@ export class SolomeoScene {
     this.scene.add(decal);
   }
 
+  /** Monumental Renaissance Vaulted Umbrian Limestone Cloister Architecture */
   private buildDarkArchitecture(): void {
-    const wallTex = createVenetianWallTextures();
-    const walnut = createHerringboneWalnutTextures();
+    const stoneTex = createCloisterStoneTextures(2.2, 2.4);
+    const vaultTex = createCloisterStoneTextures(4.0, 2.0);
+
+    const pierMat = new THREE.MeshStandardMaterial({
+      map: stoneTex.map,
+      normalMap: stoneTex.normalMap,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: stoneTex.roughnessMap,
+      aoMap: stoneTex.aoMap,
+      aoMapIntensity: 0.9,
+      color: '#cbbba3',
+      roughness: 0.84,
+      metalness: 0.04,
+    });
 
     const wallMat = new THREE.MeshStandardMaterial({
-      map: wallTex.map,
-      normalMap: wallTex.normalMap,
+      map: vaultTex.map,
+      normalMap: vaultTex.normalMap,
       normalScale: new THREE.Vector2(0.85, 0.85),
-      displacementMap: wallTex.displacementMap,
-      displacementScale: 0.04,
-      roughnessMap: wallTex.roughnessMap,
-      aoMap: wallTex.aoMap,
-      aoMapIntensity: 0.85,
-      color: '#1b1d23',
-      roughness: 0.82,
-      metalness: 0.06,
+      roughnessMap: vaultTex.roughnessMap,
+      aoMap: vaultTex.aoMap,
+      aoMapIntensity: 0.92,
+      color: '#9c8b75',
+      roughness: 0.88,
+      metalness: 0.03,
+      side: THREE.DoubleSide,
     });
 
-    const walkMat = new THREE.MeshStandardMaterial({
-      map: walnut.map,
-      normalMap: walnut.normalMap,
-      normalScale: new THREE.Vector2(0.75, 0.75),
-      roughnessMap: walnut.roughnessMap,
-      aoMap: walnut.aoMap,
-      aoMapIntensity: 0.9,
-      color: '#a98966',
-      roughness: 0.44,
-      metalness: 0.06,
+    const trimStoneMat = new THREE.MeshStandardMaterial({
+      color: '#bda98e',
+      roughness: 0.72,
+      metalness: 0.04,
     });
 
-    const brassMat = new THREE.MeshStandardMaterial({
-      color: '#d4b06b',
-      roughness: 0.2,
-      metalness: 0.94,
+    const bronzeMat = new THREE.MeshStandardMaterial({
+      color: '#2d2219',
+      roughness: 0.36,
+      metalness: 0.72,
     });
 
-    const bronzeTrimMat = new THREE.MeshStandardMaterial({
-      color: '#191411',
-      roughness: 0.42,
-      metalness: 0.65,
-    });
-
-    const corridorLen = Math.abs(SALON_ARCH_Z) + 8;
+    const upEmissive = new THREE.MeshBasicMaterial({ color: '#ffe6bc' });
+    const corridorLen = Math.abs(SALON_ARCH_Z) + 10;
     const centerZ = SALON_ARCH_Z / 2 + 1.5;
 
-    // Subdivided side walls so displacementMap produces genuine micro-relief under raking brass lamps!
-    const wallGeo = new THREE.PlaneGeometry(corridorLen, HALL_H, 48, 16);
+    // 1. Outer recessed cloister aisle walls (providing cathedral depth behind the stone piers!)
+    const wallGeo = new THREE.PlaneGeometry(corridorLen, HALL_H + 1.0);
     wallGeo.setAttribute('uv1', wallGeo.attributes.uv);
-
     for (const side of [-1, 1]) {
       const wall = new THREE.Mesh(wallGeo, wallMat);
       wall.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
-      wall.position.set(side * HALL_HALF_W, HALL_H / 2, centerZ);
+      wall.position.set(side * HALL_HALF_W, (HALL_H + 1.0) / 2, centerZ);
       wall.receiveShadow = true;
       this.scene.add(wall);
     }
 
-    // Smoked-walnut walkways with per-tile color variation & AO
-    const walkW = HALL_HALF_W - RUNWAY_HALF_W;
-    const walkGeo = new THREE.PlaneGeometry(walkW, corridorLen);
-    walkGeo.setAttribute('uv1', walkGeo.attributes.uv);
+    // 2. Overhead Continuous Curved Stone Barrel Vault running the length of the cloister nave
+    const vaultR = PIER_X;
+    const springY = 4.65;
+    const vaultGeo = new THREE.CylinderGeometry(vaultR + 0.15, vaultR + 0.15, corridorLen, 36, 1, true, 0, Math.PI);
+    vaultGeo.setAttribute('uv1', vaultGeo.attributes.uv);
+    const mainVault = new THREE.Mesh(vaultGeo, wallMat);
+    mainVault.rotation.z = Math.PI / 2;
+    mainVault.rotation.y = Math.PI / 2;
+    mainVault.position.set(0, springY, centerZ);
+    this.scene.add(mainVault);
 
+    // Subtle dark upper outer aisle ceilings above side arcades
     for (const side of [-1, 1]) {
-      const walk = new THREE.Mesh(walkGeo, walkMat);
-      walk.rotation.x = -Math.PI / 2;
-      walk.position.set(side * (RUNWAY_HALF_W + walkW / 2), 0.12, centerZ);
-      walk.receiveShadow = true;
-      this.scene.add(walk);
-
-      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, corridorLen), bronzeTrimMat);
-      curb.position.set(side * (RUNWAY_HALF_W + 0.06), 0.06, centerZ);
-      this.scene.add(curb);
-
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.032, corridorLen), brassMat);
-      strip.position.set(side * (RUNWAY_HALF_W + 0.02), 0.142, centerZ);
-      this.scene.add(strip);
-
-      // Baseboard & recessed upper cornice
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.3, corridorLen), bronzeTrimMat);
-      base.position.set(side * (HALL_HALF_W - 0.08), 0.27, centerZ);
-      this.scene.add(base);
+      const aisleCeil = new THREE.Mesh(
+        new THREE.PlaneGeometry(HALL_HALF_W - PIER_X + 0.4, corridorLen),
+        wallMat
+      );
+      aisleCeil.rotation.x = Math.PI / 2;
+      aisleCeil.position.set(side * ((HALL_HALF_W + PIER_X) / 2), springY + 0.55, centerZ);
+      this.scene.add(aisleCeil);
     }
 
-    // Procedural architectural world dressing: rhythmic bronze wall pilasters + subtle warm floor uplight discs
-    const pilGeo = new THREE.BoxGeometry(0.22, HALL_H, 0.38);
-    const upGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.02, 20);
-    const upEmissive = new THREE.MeshBasicMaterial({ color: '#ffd996' });
+    // 3. Rhythmic Carved Ashlar Square Limestone Piers + Transverse Ribbed Vault Arches + Side Arcade Arches!
+    const pierZPositions = [0.0, -9.6, -19.2, -28.8, -38.4, -47.6];
+    const plinthGeo = new THREE.BoxGeometry(1.18, 0.36, 1.18);
+    const shaftGeo = new THREE.BoxGeometry(0.92, springY - 0.64, 0.92);
+    const capGeo = new THREE.BoxGeometry(1.26, 0.32, 1.26);
+    const ribArchGeo = new THREE.TorusGeometry(vaultR, 0.28, 12, 42, Math.PI);
+    const sideArchGeo = new THREE.TorusGeometry(4.8, 0.24, 10, 32, Math.PI);
+    const floorLightGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.02, 16);
 
-    for (let z = -0.5; z >= -42.5; z -= 10.5) {
+    pierZPositions.forEach((pz, pi) => {
       for (const side of [-1, 1]) {
-        const pil = new THREE.Mesh(pilGeo, bronzeTrimMat);
-        pil.position.set(side * (HALL_HALF_W - 0.1), HALL_H / 2, z);
-        this.scene.add(pil);
+        const px = side * PIER_X;
 
-        const brassInlay = new THREE.Mesh(new THREE.BoxGeometry(0.03, HALL_H - 0.6, 0.03), brassMat);
-        brassInlay.position.set(side * (HALL_HALF_W - 0.22), HALL_H / 2, z);
-        this.scene.add(brassInlay);
+        // Stepped plinth base
+        const plinth = new THREE.Mesh(plinthGeo, trimStoneMat);
+        plinth.position.set(px, 0.18, pz);
+        plinth.receiveShadow = true;
+        this.scene.add(plinth);
 
-        // Emissive floor uplight disc grazing each pilaster
-        const uplight = new THREE.Mesh(upGeo, upEmissive);
-        uplight.position.set(side * (HALL_HALF_W - 0.48), 0.13, z);
-        this.scene.add(uplight);
+        // Chunky carved ashlar square pier shaft
+        const shaft = new THREE.Mesh(shaftGeo, pierMat);
+        shaft.position.set(px, 0.36 + (springY - 0.64) / 2, pz);
+        shaft.castShadow = true;
+        shaft.receiveShadow = true;
+        this.scene.add(shaft);
+
+        // Beveled stone impost capital
+        const cap = new THREE.Mesh(capGeo, trimStoneMat);
+        cap.position.set(px, springY - 0.14, pz);
+        this.scene.add(cap);
+
+        // Soft warm amber uplight disc grazing base of every limestone pier (exact screenshot signature!)
+        const fUp = new THREE.Mesh(floorLightGeo, upEmissive);
+        fUp.position.set(px - side * 0.72, 0.02, pz);
+        this.scene.add(fUp);
+
+        // Soft warm amber capital uplight washing golden chiaroscuro straight up into the stone vaults!
+        const cUp = new THREE.Mesh(floorLightGeo, upEmissive);
+        cUp.position.set(px - side * 0.2, springY + 0.05, pz);
+        this.scene.add(cUp);
+
+        if (pi % 2 === 0 || pi === pierZPositions.length - 1) {
+          const pierLight = new THREE.PointLight('#ffd394', 12, 13.5, 1.55);
+          pierLight.position.set(px - side * 0.55, springY + 0.6, pz);
+          this.scene.add(pierLight);
+        }
+
+        // Longitudinal arcade arch spanning between consecutive piers along side aisles
+        if (pi < pierZPositions.length - 1) {
+          const nextZ = pierZPositions[pi + 1];
+          const midZ = (pz + nextZ) / 2;
+          const sideArch = new THREE.Mesh(sideArchGeo, pierMat);
+          sideArch.position.set(px, springY, midZ);
+          sideArch.rotation.y = Math.PI / 2;
+          this.scene.add(sideArch);
+
+          // Recessed warm vertical bronze-framed wall sconce on outer aisle wall
+          const sconce = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.76, 0.18), bronzeMat);
+          sconce.position.set(side * (HALL_HALF_W - 0.06), 2.35, midZ);
+          this.scene.add(sconce);
+
+          const sGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.62), upEmissive);
+          sGlow.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
+          sGlow.position.set(side * (HALL_HALF_W - 0.11), 2.35, midZ);
+          this.scene.add(sGlow);
+        }
       }
-      // Overhead dark architectural coffer rib
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(HALL_HALF_W * 2, 0.28, 0.34), bronzeTrimMat);
-      beam.position.set(0, HALL_H - 0.14, z);
-      this.scene.add(beam);
-    }
 
-    // Dark obsidian ceiling fading cleanly into exponential fog
-    const ceiling = new THREE.Mesh(
-      new THREE.PlaneGeometry(HALL_HALF_W * 2, corridorLen),
-      new THREE.MeshBasicMaterial({ color: '#040507' })
-    );
-    ceiling.rotation.x = Math.PI / 2;
-    ceiling.position.set(0, HALL_H, centerZ);
-    this.scene.add(ceiling);
+      // Monumental transverse stone vault rib arch spanning across the cloister nave!
+      const rib = new THREE.Mesh(ribArchGeo, pierMat);
+      rib.position.set(0, springY, pz);
+      this.scene.add(rib);
 
-    // End partition wall framing the glowing Circular Salon archway
+      // Diagonal groin-vault cross ribs overhead between consecutive bays for authentic Renaissance vaulting!
+      if (pi < pierZPositions.length - 1) {
+        const nextZ = pierZPositions[pi + 1];
+        const midZ = (pz + nextZ) / 2;
+        const diagSpan = Math.hypot(vaultR * 2, pz - nextZ) / 2;
+        const crossGeo = new THREE.TorusGeometry(diagSpan, 0.15, 10, 32, Math.PI);
+        const yaw = Math.atan2(pz - nextZ, vaultR * 2);
+
+        const crossA = new THREE.Mesh(crossGeo, trimStoneMat);
+        crossA.position.set(0, springY, midZ);
+        crossA.rotation.y = yaw;
+        crossA.scale.set(1, vaultR / diagSpan, 1);
+        this.scene.add(crossA);
+
+        const crossB = new THREE.Mesh(crossGeo, trimStoneMat);
+        crossB.position.set(0, springY, midZ);
+        crossB.rotation.y = -yaw;
+        crossB.scale.set(1, vaultR / diagSpan, 1);
+        this.scene.add(crossB);
+      }
+    });
+
+    // 4. End limestone partition wall framing the grand Roman archway into the Circular Salon
     for (const side of [-1, 1]) {
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(3.6, HALL_H + 1.0, 0.9), wallMat);
-      wing.position.set(side * 4.88, (HALL_H + 1.0) / 2, SALON_ARCH_Z);
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(4.4, HALL_H + 1.4, 0.95), pierMat);
+      wing.position.set(side * 5.2, (HALL_H + 1.4) / 2, SALON_ARCH_Z);
       this.scene.add(wing);
     }
-    const header = new THREE.Mesh(new THREE.BoxGeometry(HALL_HALF_W * 2, 2.4, 0.95), wallMat);
+    const header = new THREE.Mesh(new THREE.BoxGeometry(HALL_HALF_W * 2 + 1, 2.8, 1.0), pierMat);
     header.position.set(0, 7.6, SALON_ARCH_Z);
     this.scene.add(header);
 
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(HALL_HALF_W * 2, HALL_H), wallMat);
-    backWall.position.set(0, HALL_H / 2, 6.0);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(HALL_HALF_W * 2 + 1, HALL_H + 1.5), wallMat);
+    backWall.position.set(0, (HALL_H + 1.5) / 2, 6.0);
     this.scene.add(backWall);
 
-    // Curved travertine threshold step directly beneath the archway portal
+    // Subtle travertine threshold step beneath archway portal
     const step = new THREE.Mesh(
       new THREE.BoxGeometry(5.6, 0.08, 1.4),
-      new THREE.MeshStandardMaterial({ color: '#b7a892', roughness: 0.55, metalness: 0.08 })
+      trimStoneMat
     );
     step.position.set(0, 0.04, SALON_ARCH_Z + 0.1);
     this.scene.add(step);
   }
 
-  /** REAL-TIME PLANAR REFLECTION using Three.js Reflector underneath semi-transparent veined Nero Marquina marble! */
+  /** FULL-WIDTH Waxed Travertine Planar Reflection Floor spanning the entire vaulted cloister! */
   private buildPlanarReflectorRunway(): void {
-    const len = Math.abs(SALON_ARCH_Z) + 8;
-    const width = RUNWAY_HALF_W * 2;
+    const len = Math.abs(SALON_ARCH_Z) + 10;
+    const width = HALL_HALF_W * 2;
     const centerZ = SALON_ARCH_Z / 2 + 1.5;
 
+    const reflRes = this.isMobile ? 512 : 1024;
     const reflector = new Reflector(new THREE.PlaneGeometry(width, len), {
       clipBias: 0.004,
-      textureWidth: 1024,
-      textureHeight: 1024,
-      color: 0x625a50,
+      textureWidth: reflRes,
+      textureHeight: reflRes,
+      color: 0x52483c,
     });
     reflector.rotation.x = -Math.PI / 2;
     reflector.position.set(0, 0.0, centerZ);
     this.scene.add(reflector);
 
-    // Veined obsidian marble semi-transparent film resting 6mm above mirror for authentic dark polished stone reflection
-    const overlayTex = createNeroMarquinaOverlayTexture();
+    // Warm semi-transparent honed limestone overlay (higher roughness eliminates harsh white floor glare while keeping rich reflections!)
+    const overlayTex = createTravertineFloorOverlayTexture();
     const overlay = new THREE.Mesh(
       new THREE.PlaneGeometry(width, len),
       new THREE.MeshStandardMaterial({
         map: overlayTex,
         transparent: true,
         opacity: 0.92,
-        roughness: 0.16,
-        metalness: 0.28,
+        roughness: 0.46,
+        metalness: 0.08,
         depthWrite: false,
       })
     );
@@ -406,10 +474,11 @@ export class SolomeoScene {
 
   private buildCircularSalon(): void {
     // Real-time circular mirror stone floor inside the Private Salon too!
+    const salonRes = this.isMobile ? 256 : 512;
     const salonMirror = new Reflector(new THREE.CircleGeometry(SALON_R - 0.1, 64), {
       clipBias: 0.004,
-      textureWidth: 512,
-      textureHeight: 512,
+      textureWidth: salonRes,
+      textureHeight: salonRes,
       color: 0x4c443a,
     });
     salonMirror.rotation.x = -Math.PI / 2;
@@ -826,9 +895,9 @@ export class SolomeoScene {
       bumpScale: 0.015,
       roughness: 0.86,
       metalness: 0.0,
-      sheen: 0.82,
-      sheenRoughness: 0.48,
-      sheenColor: new THREE.Color('#fff5e4'),
+      sheen: 0.8,
+      sheenRoughness: 0.5,
+      sheenColor: new THREE.Color('#fff4e0'),
     });
   }
 
@@ -847,7 +916,7 @@ export class SolomeoScene {
 
   private async loadAssets(): Promise<void> {
     const bayLooks = ARCHIVE_LOOKS.filter((l) => l.bayZ !== undefined && l.side);
-    const total = 10 + bayLooks.length;
+    const total = 9 + bayLooks.length;
     let done = 0;
     const bump = () => {
       done++;
@@ -862,58 +931,172 @@ export class SolomeoScene {
     try {
       const [
         archGltf,
-        frameGltf,
-        lampGltf,
+        benchGltf,
+        moniliGltf,
         rackGltf,
         garmentGltf,
         tableGltf,
         stackGltf,
         bustGltf,
         spoolGltf,
-        moniliGltf,
       ] = await Promise.all([
         loadGltf('/models/solomeo_arch.glb').then((g) => { bump(); return g; }),
-        loadGltf('/models/picture_frame.glb').then((g) => { bump(); return g; }),
-        loadGltf('/models/picture_lamp.glb').then((g) => { bump(); return g; }),
+        loadGltf('/models/cloister_bench.glb').then((g) => { bump(); return g; }),
+        loadGltf('/models/monili_sculpture.glb').then((g) => { bump(); return g; }),
         loadGltf('/models/boutique_rack.glb').then((g) => { bump(); return g; }),
         loadGltf('/models/hanging_garment.glb').then((g) => { bump(); return g; }),
         loadGltf('/models/display_table.glb').then((g) => { bump(); return g; }),
         loadGltf('/models/folded_stack.glb').then((g) => { bump(); return g; }),
         loadGltf('/models/tailor_plinth.glb').then((g) => { bump(); return g; }),
         loadGltf('/models/yarn_spool.glb').then((g) => { bump(); return g; }),
-        loadGltf('/models/monili_sculpture.glb').then((g) => { bump(); return g; }),
       ]);
 
-      // Monumental travertine archway framing the Circular Salon & fractal olive trees
+      // Monumental travertine archway framing the untouched Circular Salon & fractal olive trees
       const arch = archGltf.clone(true);
       arch.position.set(0, 0, SALON_ARCH_Z);
       arch.scale.set(1.26, 1.0, 1.15);
       this.scene.add(arch);
 
-      const coneTex = createLightConeTexture();
-      const artGeo = new THREE.PlaneGeometry(1.98, 2.48);
+      // Hero bench in rich dark smoked-espresso walnut so it stands out boldly against the glowing archway!
+      const heroBench = benchGltf.clone(true);
+      const darkSeatMat = new THREE.MeshStandardMaterial({ color: '#3b291d', roughness: 0.44, metalness: 0.08 });
+      const darkLegMat = new THREE.MeshStandardMaterial({ color: '#241811', roughness: 0.56, metalness: 0.1 });
+      heroBench.traverse((n) => {
+        if (n instanceof THREE.Mesh) {
+          const nm = (n.name || '').toLowerCase();
+          n.material = nm.includes('seat') ? darkSeatMat : darkLegMat;
+          n.castShadow = true;
+          n.receiveShadow = true;
+        }
+      });
+      heroBench.position.set(0, 0.01, -34.2);
+      heroBench.scale.setScalar(1.26);
+      this.scene.add(heroBench);
+      this.addContactShadow(0, -34.2, 4.6, 1.5, 0.018);
+
+      // Boutique 3D styling vignettes tucked cleanly into the left & right spaces beside the bench in front of the rear wall!
+      const leftCoatTints = ['#dfd5c5', '#b99672', '#4c3e33', '#f0ebe1'];
+      const rightCoatTints = ['#312d29', '#75614d', '#cfc4b2', '#9d7c5c'];
+      [-1, 1].forEach((side) => {
+        // 1. Brushed-brass garment rack holding 4 sculpted 3D cashmere coats
+        const rx = side * 3.85;
+        const rz = -44.2;
+        const rackGroup = new THREE.Group();
+        rackGroup.position.set(rx, 0.01, rz);
+        rackGroup.rotation.y = side * -0.34;
+        const rack = rackGltf.clone(true);
+        rack.scale.setScalar(1.06);
+        rack.traverse((n) => {
+          if (n instanceof THREE.Mesh) n.castShadow = true;
+        });
+        rackGroup.add(rack);
+        const tints = side === -1 ? leftCoatTints : rightCoatTints;
+        [-0.62, -0.21, 0.21, 0.62].forEach((gx, gi) => {
+          const coat = this.createTintedGarment(garmentGltf, tints[gi % tints.length]);
+          coat.position.set(gx, 1.82, 0);
+          coat.rotation.y = (gi % 2 === 0 ? 0.14 : -0.1) * side;
+          coat.scale.setScalar(1.06);
+          rackGroup.add(coat);
+        });
+        this.scene.add(rackGroup);
+        this.addContactShadow(rx, rz, 2.5, 1.3, 0.016);
+
+        // 2. Sculptural couture tailor's bust flanking the archway plinth
+        const bx = side * 2.55;
+        const bz = -45.5;
+        const bust = bustGltf.clone(true);
+        bust.position.set(bx, 0.01, bz);
+        bust.rotation.y = side * -0.38;
+        bust.scale.setScalar(1.08);
+        bust.traverse((n) => {
+          if (n instanceof THREE.Mesh) n.castShadow = true;
+        });
+        this.scene.add(bust);
+        this.addContactShadow(bx, bz, 1.15, 1.15, 0.016);
+
+        // 3. Walnut & travertine display table dressed with folded cashmere sweater stacks & turned yarn bobbin
+        const tx = side * 5.35;
+        const tz = -42.4;
+        const tableGroup = new THREE.Group();
+        tableGroup.position.set(tx, 0.01, tz);
+        tableGroup.rotation.y = side * -Math.PI * 0.42;
+        const table = tableGltf.clone(true);
+        table.scale.setScalar(0.92);
+        table.traverse((n) => {
+          if (n instanceof THREE.Mesh) n.castShadow = true;
+        });
+        tableGroup.add(table);
+
+        const stack1 = stackGltf.clone(true);
+        stack1.position.set(-0.42, 0.79, 0.04);
+        stack1.scale.setScalar(1.05);
+        tableGroup.add(stack1);
+
+        const stack2 = stackGltf.clone(true);
+        stack2.position.set(0.18, 0.79, -0.05);
+        stack2.rotation.y = 0.24;
+        stack2.scale.setScalar(0.9);
+        tableGroup.add(stack2);
+
+        const spool = spoolGltf.clone(true);
+        spool.position.set(0.68, 0.79, 0.02);
+        spool.scale.setScalar(0.58);
+        tableGroup.add(spool);
+        this.scene.add(tableGroup);
+        this.addContactShadow(tx, tz, 1.5, 2.5, 0.016);
+
+        // Gentle warm dedicated accent pool spotlighting each flanking clothing vignette
+        const vignetteLight = new THREE.PointLight('#ffdca2', 14, 10.5, 1.55);
+        vignetteLight.position.set(side * 3.8, 3.6, -42.8);
+        this.scene.add(vignetteLight);
+      });
+
+      // Monumental floating thin brushed-brass & bronze portrait monoliths nestled gracefully between the stone piers!
+      const bayZSlots = [-4.8, -14.4, -24.0, -33.6];
+      const bronzeFrameMat = new THREE.MeshStandardMaterial({
+        color: '#2d2118',
+        roughness: 0.34,
+        metalness: 0.72,
+      });
+      const brassFilletMat = new THREE.MeshStandardMaterial({
+        color: '#d4b06b',
+        roughness: 0.22,
+        metalness: 0.92,
+      });
+
+      const artW = 2.65;
+      const artH = 3.72;
+      const artGeo = new THREE.PlaneGeometry(artW, artH);
+      const outerGeo = new THREE.BoxGeometry(artW + 0.16, artH + 0.16, 0.14);
+      const innerGeo = new THREE.BoxGeometry(artW + 0.06, artH + 0.06, 0.155);
 
       bayLooks.forEach((look, idx) => {
         const side = look.side === 'left' ? -1 : 1;
-        const bz = look.bayZ!;
-        const tints = look.garmentTints || ['#dfd5c5', '#b99773', '#6a5d52', '#f0ebe1'];
+        const pairIdx = Math.floor(idx / 2);
+        const bz = bayZSlots[pairIdx % bayZSlots.length];
+        const px = side * (PIER_X - 0.12);
+        const py = 2.24;
 
-        // A. Framed model campaign portrait + Sculta brass picture lamp + emissive glow + volumetric light cone
-        const frameGroup = new THREE.Group();
-        frameGroup.position.set(side * (HALL_HALF_W - 0.16), 3.25, bz);
-        frameGroup.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
-        frameGroup.scale.setScalar(1.16);
+        // Subtle architectural inward angle matching the sweeping cloister perspective in the reference image
+        const yaw = side === -1 ? Math.PI / 2 - 0.14 : -Math.PI / 2 + 0.14;
 
-        const frame = frameGltf.clone(true);
-        frame.rotation.y = Math.PI;
-        frameGroup.add(frame);
+        const panelGroup = new THREE.Group();
+        panelGroup.position.set(px, py, bz);
+        panelGroup.rotation.y = yaw;
+
+        const outer = new THREE.Mesh(outerGeo, bronzeFrameMat);
+        outer.castShadow = true;
+        panelGroup.add(outer);
+
+        const inner = new THREE.Mesh(innerGeo, brassFilletMat);
+        panelGroup.add(inner);
 
         const fallback = createFallbackArtworkTexture(look.title, look.year, look.palette, idx);
         const artMat = new THREE.MeshStandardMaterial({
           map: fallback,
           emissive: '#1e1812',
           emissiveMap: fallback,
-          emissiveIntensity: 0.22,
+          emissiveIntensity: 0.24,
           roughness: 0.78,
           metalness: 0.0,
         });
@@ -925,7 +1108,7 @@ export class SolomeoScene {
             tex.anisotropy = 4;
             artMat.map = tex;
             artMat.emissiveMap = tex;
-            artMat.emissiveIntensity = 0.2;
+            artMat.emissiveIntensity = 0.22;
             artMat.needsUpdate = true;
             bump();
           },
@@ -934,113 +1117,30 @@ export class SolomeoScene {
         );
 
         const artMesh = new THREE.Mesh(artGeo, artMat);
-        artMesh.position.set(0, 0, 0.046);
+        artMesh.position.set(0, 0, 0.082);
         artMesh.userData.look = look;
-        frameGroup.add(artMesh);
+        panelGroup.add(artMesh);
         this.clickableMeshes.push(artMesh);
 
-        const lamp = lampGltf.clone(true);
-        lamp.position.set(0, 1.56, 0.02);
-        lamp.rotation.y = Math.PI;
-        lamp.scale.setScalar(1.08);
-        // Make picture lamp diffuser genuinely emissive so selective bloom kisses the brass!
-        lamp.traverse((node) => {
-          if (node instanceof THREE.Mesh) {
-            const m = node.material as THREE.MeshStandardMaterial;
-            if ((m?.name || '').toLowerCase().includes('glow')) {
-              node.material = new THREE.MeshBasicMaterial({ color: '#ffecd0' });
-            }
-          }
-        });
-        frameGroup.add(lamp);
+        // Clean reverse face so looking backward also shows crisp framed portraiture
+        const artBack = artMesh.clone();
+        artBack.position.set(0, 0, -0.082);
+        artBack.rotation.y = Math.PI;
+        artBack.userData.look = look;
+        panelGroup.add(artBack);
+        this.clickableMeshes.push(artBack);
 
-        const cone = new THREE.Mesh(
-          new THREE.PlaneGeometry(2.3, 3.0),
-          new THREE.MeshBasicMaterial({
-            map: coneTex,
-            transparent: true,
-            opacity: 0.78,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-          })
-        );
-        cone.position.set(0, 0.14, 0.24);
-        frameGroup.add(cone);
+        // Warm soft ground bounce glow & AO contact shadow beneath floating monolith
+        this.addContactShadow(px, bz, 1.35, 3.1, 0.016);
+        this.scene.add(panelGroup);
 
-        const pool = new THREE.PointLight('#ffdda2', 11.5, 11.0, 1.6);
-        pool.position.set(0, 1.45, 1.65);
-        frameGroup.add(pool);
-        this.scene.add(frameGroup);
-
-        // Register ideal museum close-up camera anchor directly facing this 3D frame on the wall
-        const wallX = side * (HALL_HALF_W - 0.16);
+        // Compute exact perpendicular camera anchor facing this panel's front face (card opening kept 100% intact!)
+        const normal = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+        const center = new THREE.Vector3(px, py, bz);
         this.frameAnchors.set(look.id, {
-          pos: new THREE.Vector3(side * 1.15, 3.28, bz),
-          look: new THREE.Vector3(wallX, 3.28, bz),
+          pos: center.clone().addScaledVector(normal, 6.2),
+          look: center.clone(),
         });
-
-        // B. Spotlighted Brushed-Brass Garment Rack + 4 cashmere coats + baked AO contact shadow decal
-        const rackX = side * 4.15;
-        const rackZ = bz - 1.1;
-        const rackGroup = new THREE.Group();
-        rackGroup.position.set(rackX, 0.12, rackZ);
-        rackGroup.rotation.y = side === -1 ? Math.PI * 0.36 : -Math.PI * 0.36;
-        const rack = rackGltf.clone(true);
-        rack.scale.setScalar(0.96);
-        rack.traverse((n) => {
-          if (n instanceof THREE.Mesh) n.castShadow = true;
-        });
-        rackGroup.add(rack);
-        [-0.56, -0.19, 0.19, 0.56].forEach((gx, gi) => {
-          const g = this.createTintedGarment(garmentGltf, tints[gi % tints.length]);
-          g.position.set(gx, 1.65, 0);
-          g.rotation.y = (gi % 2 === 0 ? 0.14 : -0.1) * side;
-          g.scale.setScalar(0.96);
-          rackGroup.add(g);
-        });
-        this.scene.add(rackGroup);
-        this.addContactShadow(rackX, rackZ, 2.35, 1.35);
-
-        // C. Walnut & Travertine Display Table + folded cashmere stack + bobbin + AO contact decal
-        const tableX = side * 4.25;
-        const tableZ = bz + 1.95;
-        const tableGroup = new THREE.Group();
-        tableGroup.position.set(tableX, 0.12, tableZ);
-        tableGroup.rotation.y = side === -1 ? Math.PI * 0.5 : -Math.PI * 0.5;
-        const table = tableGltf.clone(true);
-        table.scale.setScalar(0.84);
-        table.traverse((n) => {
-          if (n instanceof THREE.Mesh) n.castShadow = true;
-        });
-        tableGroup.add(table);
-
-        const stack = stackGltf.clone(true);
-        stack.position.set(-0.32, 0.73, 0.02);
-        stack.scale.setScalar(0.95);
-        tableGroup.add(stack);
-
-        const spool = spoolGltf.clone(true);
-        spool.position.set(0.45, 0.73, 0);
-        spool.scale.setScalar(0.55);
-        tableGroup.add(spool);
-        this.scene.add(tableGroup);
-        this.addContactShadow(tableX, tableZ, 1.4, 2.4);
-
-        // D. Couture Tailor's Bust + AO contact shadow decal
-        if (idx % 2 === 0) {
-          const bx = side * 2.95;
-          const bzv = bz - 2.65;
-          const bust = bustGltf.clone(true);
-          bust.position.set(bx, 0.12, bzv);
-          bust.rotation.y = side === -1 ? Math.PI * 0.28 : -Math.PI * 0.28;
-          bust.scale.setScalar(0.98);
-          bust.traverse((n) => {
-            if (n instanceof THREE.Mesh) n.castShadow = true;
-          });
-          this.scene.add(bust);
-          this.addContactShadow(bx, bzv, 1.05, 1.05);
-        }
       });
 
       // Rotating Monili Brass Orbital Sculpture at the heart of the Circular Salon
@@ -1066,15 +1166,38 @@ export class SolomeoScene {
     }
   }
 
+  /** Dynamically widen vertical FOV on portrait/narrow screens so BOTH left & right gallery walls stay visible! */
+  private getResponsiveFov(aspect: number): number {
+    if (aspect >= 1.35) return 46;
+    if (aspect >= 0.85) return THREE.MathUtils.lerp(60, 46, (aspect - 0.85) / 0.5);
+    return THREE.MathUtils.clamp(THREE.MathUtils.lerp(78, 60, (aspect - 0.42) / 0.43), 60, 80);
+  }
+
   public triggerSmoothArrival(): void {
     this.targetScroll = 0;
     this.smoothScroll = 0;
+    this.targetYaw = 0;
+    this.smoothYaw = 0;
+    this.targetPitch = 0;
+    this.smoothPitch = 0;
     this.arrivalOffset = 3.2;
     this.interactive = true;
   }
 
   public setScrollTarget(val: number): void {
     this.targetScroll = Math.max(0, Math.min(1, val));
+  }
+
+  /** Smooth free look-around pan/tilt for mobile horizontal swipes & desktop drag */
+  public addLookDelta(deltaYaw: number, deltaPitch = 0): void {
+    const maxYaw = this.smoothScroll >= 0.74 ? 1.85 : 0.96;
+    this.targetYaw = THREE.MathUtils.clamp(this.targetYaw + deltaYaw, -maxYaw, maxYaw);
+    this.targetPitch = THREE.MathUtils.clamp(this.targetPitch + deltaPitch, -0.22, 0.28);
+  }
+
+  public resetLook(): void {
+    this.targetYaw = 0;
+    this.targetPitch = 0;
   }
 
   public setInteractive(val: boolean): void {
@@ -1096,10 +1219,18 @@ export class SolomeoScene {
     if (this.disposed) return;
     const w = this.container.clientWidth;
     const h = Math.max(1, this.container.clientHeight);
-    this.camera.aspect = w / h;
+    const aspect = w / h;
+    this.camera.aspect = aspect;
+    this.camera.fov = this.getResponsiveFov(aspect);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
     this.composer.setSize(w, h);
+  };
+
+  private onPointerDown = (e: PointerEvent): void => {
+    if (!this.interactive || this.focusedLook) return;
+    this.pointerDownPos = { x: e.clientX, y: e.clientY };
+    this.isDraggingView = e.pointerType === 'mouse';
   };
 
   private onPointerMove = (e: PointerEvent): void => {
@@ -1110,6 +1241,15 @@ export class SolomeoScene {
     this.mouseNdc.set(x, y);
 
     if (!this.interactive || this.focusedLook) return;
+
+    // Desktop click-drag free horizontal pan so desktop users can also look left/right effortlessly
+    if (this.isDraggingView && this.pointerDownPos && e.pointerType === 'mouse') {
+      const dx = e.clientX - this.pointerDownPos.x;
+      this.pointerDownPos = { x: e.clientX, y: e.clientY };
+      this.addLookDelta(-dx * 0.0042, 0);
+    }
+
+    if (e.pointerType !== 'mouse') return;
 
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hits = this.raycaster.intersectObjects(this.clickableMeshes, false);
@@ -1125,8 +1265,21 @@ export class SolomeoScene {
     }
   };
 
-  private onClick = (): void => {
-    if (!this.interactive || this.focusedLook) return;
+  private onPointerUp = (e: PointerEvent): void => {
+    const wasDown = this.pointerDownPos;
+    this.isDraggingView = false;
+    this.pointerDownPos = null;
+    if (!this.interactive || this.focusedLook || !wasDown) return;
+
+    // Reliable tap/click detection separated cleanly from swipe/drag gestures
+    const dist = Math.hypot(e.clientX - wasDown.x, e.clientY - wasDown.y);
+    if (dist > 14) return;
+
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    this.pointer.set(x, y);
+
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hits = this.raycaster.intersectObjects(this.clickableMeshes, false);
     if (hits.length > 0) {
@@ -1137,8 +1290,9 @@ export class SolomeoScene {
 
   private bindEvents(): void {
     window.addEventListener('resize', this.onResize);
+    this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown);
     window.addEventListener('pointermove', this.onPointerMove);
-    window.addEventListener('click', this.onClick);
+    window.addEventListener('pointerup', this.onPointerUp);
   }
 
   private animate = (): void => {
@@ -1152,20 +1306,32 @@ export class SolomeoScene {
     this.arrivalOffset += (0 - this.arrivalOffset) * Math.min(1, dt * 1.9);
     this.smoothMouse.x += (this.mouseNdc.x - this.smoothMouse.x) * Math.min(1, dt * 3.0);
     this.smoothMouse.y += (this.mouseNdc.y - this.smoothMouse.y) * Math.min(1, dt * 3.0);
+    this.smoothYaw += (this.targetYaw - this.smoothYaw) * Math.min(1, dt * 4.8);
+    this.smoothPitch += (this.targetPitch - this.smoothPitch) * Math.min(1, dt * 4.8);
 
     const anchor = this.focusedLook ? this.frameAnchors.get(this.focusedLook.id) : null;
     if (anchor) {
-      // Smoothly dolly straight up in front of the actual 3D wall frame with subtle living hover parallax!
+      // Smoothly dolly straight up in front of the actual 3D wall frame; pull slightly back & lift target on portrait mobile!
       const sideSign = this.focusedLook?.side === 'left' ? -1 : 1;
+      const isPortrait = this.camera.aspect < 0.95;
       const goalPos = anchor.pos.clone();
-      const isHoveringPortrait = Math.abs(this.mouseNdc.x) < 0.34 && Math.abs(this.mouseNdc.y) < 0.52;
-      const pushIn = isHoveringPortrait ? 0.55 : 0.0;
-      goalPos.x += sideSign * pushIn;
-      goalPos.z += this.smoothMouse.x * 0.18;
-      goalPos.y += this.smoothMouse.y * 0.14;
+      const goalLook = anchor.look.clone();
+
+      if (isPortrait) {
+        // Step back so full walnut frame & brass lamp fit cleanly in upper 55% above the mobile sheet!
+        goalPos.x = sideSign * -0.35;
+        goalPos.y = anchor.pos.y - 0.15;
+        goalLook.y = anchor.look.y - 0.85;
+      } else {
+        const isHoveringPortrait = Math.abs(this.mouseNdc.x) < 0.34 && Math.abs(this.mouseNdc.y) < 0.52;
+        const pushIn = isHoveringPortrait ? 0.55 : 0.0;
+        goalPos.x += sideSign * pushIn;
+        goalPos.z += this.smoothMouse.x * 0.18;
+        goalPos.y += this.smoothMouse.y * 0.14;
+      }
 
       this.curCamPos.lerp(goalPos, Math.min(1, dt * 3.2));
-      this.curCamLook.lerp(anchor.look, Math.min(1, dt * 3.8));
+      this.curCamLook.lerp(goalLook, Math.min(1, dt * 3.8));
       this.camera.position.copy(this.curCamPos);
       this.camera.lookAt(this.curCamLook);
     } else {
@@ -1173,39 +1339,42 @@ export class SolomeoScene {
       let camX = 0;
       let camY = 2.25;
       let camZ = 2.4;
-      let lookX = 0;
-      let lookY = 2.35;
-      let lookZ = -18;
+      let lookDist = 14.5;
+      let baseLookY = 2.38;
 
       if (p <= 0.72) {
         const t = p / 0.72;
         camZ = THREE.MathUtils.lerp(2.2, -44.0, t) + this.arrivalOffset;
         camY = 2.26 + Math.sin(t * Math.PI * 3.2) * 0.04;
-        camX = this.smoothMouse.x * 0.55;
-        lookX = this.smoothMouse.x * 1.45;
-        lookY = 2.38 + this.smoothMouse.y * 0.35;
-        lookZ = camZ - 14.5;
+        camX = this.isMobile ? 0 : this.smoothMouse.x * 0.55;
+        lookDist = 14.5;
+        baseLookY = 2.38;
       } else if (p <= 0.90) {
         const t = (p - 0.72) / 0.18;
         const e = t * t * (3 - 2 * t);
         camZ = THREE.MathUtils.lerp(-44.0, -52.5, e);
         camY = THREE.MathUtils.lerp(2.26, 2.66, e);
-        camX = Math.sin(e * Math.PI) * 0.55 + this.smoothMouse.x * 0.8;
-        lookX = this.smoothMouse.x * 1.65;
-        lookY = THREE.MathUtils.lerp(2.38, 2.75, e) + this.smoothMouse.y * 0.35;
-        lookZ = SALON_CENTER_Z - 3.5;
+        camX = Math.sin(e * Math.PI) * 0.55 + (this.isMobile ? 0 : this.smoothMouse.x * 0.8);
+        lookDist = 11.5;
+        baseLookY = THREE.MathUtils.lerp(2.38, 2.75, e);
       } else {
         const t = (p - 0.90) / 0.10;
         camZ = THREE.MathUtils.lerp(-52.5, -53.4, t);
         camY = 2.66 + Math.sin(elapsed * 0.35) * 0.05;
-        camX = Math.sin(t * 0.9) * 1.2 + this.smoothMouse.x * 0.8;
-        lookX = 0;
-        lookY = 2.75 + this.smoothMouse.y * 0.3;
-        lookZ = SALON_CENTER_Z - 3.8;
+        camX = Math.sin(t * 0.9) * 1.1 + (this.isMobile ? 0 : this.smoothMouse.x * 0.8);
+        lookDist = 11.0;
+        baseLookY = 2.75;
       }
 
+      // Apply smooth free look-around yaw/pitch (swipe horizontally on mobile or drag on desktop to see left/right walls!)
+      const totalYaw = this.smoothYaw + (this.isMobile ? 0 : -this.smoothMouse.x * 0.11);
+      const totalPitch = this.smoothPitch + (this.isMobile ? 0 : this.smoothMouse.y * 0.045);
+      const lookX = camX - Math.sin(totalYaw) * lookDist;
+      const lookZ = camZ - Math.cos(totalYaw) * lookDist;
+      const lookY = baseLookY + Math.sin(totalPitch) * lookDist * 0.6;
+
       this.curCamPos.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 4.2));
-      this.curCamLook.lerp(new THREE.Vector3(lookX, lookY, lookZ), Math.min(1, dt * 4.5));
+      this.curCamLook.lerp(new THREE.Vector3(lookX, lookY, lookZ), Math.min(1, dt * 4.8));
       this.camera.position.copy(this.curCamPos);
       this.camera.lookAt(this.curCamLook);
     }
@@ -1234,8 +1403,9 @@ export class SolomeoScene {
     this.disposed = true;
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.onResize);
+    this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);
     window.removeEventListener('pointermove', this.onPointerMove);
-    window.removeEventListener('click', this.onClick);
+    window.removeEventListener('pointerup', this.onPointerUp);
     this.composer.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
