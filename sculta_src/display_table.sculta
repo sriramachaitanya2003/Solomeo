@@ -1,0 +1,25 @@
+# Italian Luxury Flagship Credenza / Display Table (Z-up, meters)
+# Width: 2.20m, Depth: 0.78m, Height: 0.86m
+
+# Honed travertine cylindrical drum legs (paired architectural pillars)
+leg_l = cyl(0.18, 0.76, segs=36, at=(-0.72, 0, 0), z0=0)
+  | bevel(bottom_rim, 0.02, segs=1)
+  | mat("travertine_dark", color=(0.76, 0.70, 0.60), metallic=0.0, roughness=0.68)
+
+leg_r = cyl(0.18, 0.76, segs=36, at=(0.72, 0, 0), z0=0)
+  | bevel(bottom_rim, 0.02, segs=1)
+  | mat("travertine_dark", color=(0.76, 0.70, 0.60), metallic=0.0, roughness=0.68)
+
+# Brushed brass collar rings wrapping top of stone legs
+collar_l = torus(0.184, 0.012, segs=36, rings=10) | move(-0.72, 0, 0.74)
+  | mat("monili_brass", color=(0.82, 0.68, 0.40), metallic=0.92, roughness=0.24)
+collar_r = torus(0.184, 0.012, segs=36, rings=10) | move(0.72, 0, 0.74)
+  | mat("monili_brass", color=(0.82, 0.68, 0.40), metallic=0.92, roughness=0.24)
+
+# Thick beveled Umbrian walnut tabletop with subtle brass shadow-reveal inlay
+table_brass = box(2.14, 0.72, 0.025, at=(0, 0, 0), z0=0.755)
+  | mat("monili_brass", color=(0.80, 0.66, 0.39), metallic=0.92, roughness=0.24)
+
+table_top = box(2.24, 0.80, 0.085, at=(0, 0, 0), z0=0.78)
+  | bevel(all, 0.022, segs=2)
+  | mat("umbrian_walnut", color=(0.30, 0.20, 0.12), metallic=0.04, roughness=0.40)

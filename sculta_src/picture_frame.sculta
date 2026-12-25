@@ -1,0 +1,32 @@
+# Museum-grade Chamfered Walnut & Monili-Brass Picture Frame (Z-up, meters)
+# Faces -Y in Sculta (forward +Z after glTF Y-up? We'll orient cleanly in Three.js)
+# Inner opening: 2.00m wide (X) x 2.50m tall (Z), outer ~2.28m x 2.78m
+
+_w = 2.00
+_h = 2.50
+_fw = 0.13
+_fd = 0.11
+
+# Outer dark Umbrian walnut frame (4 beveled rails with clean corner overlap)
+_top = box(_w + _fw*2, _fd, _fw, at=(0, 0, _h/2 + _fw/2)) | bevel(all, 0.018, segs=2)
+_bot = box(_w + _fw*2, _fd, _fw, at=(0, 0, -_h/2 - _fw/2)) | bevel(all, 0.018, segs=2)
+_lft = box(_fw, _fd, _h + _fw*0.2, at=(-_w/2 - _fw/2, 0, 0)) | bevel(all, 0.018, segs=2)
+_rgt = box(_fw, _fd, _h + _fw*0.2, at=(_w/2 + _fw/2, 0, 0)) | bevel(all, 0.018, segs=2)
+
+walnut_frame = _top | add(_bot) | add(_lft) | add(_rgt)
+  | mat("umbrian_walnut", color=(0.34, 0.22, 0.14), metallic=0.06, roughness=0.42)
+
+# Inner stepped brushed-brass Monili fillet lip
+_bw = 0.026
+_bd = 0.042
+_b_top = box(_w + _bw*2, _bd, _bw, at=(0, 0.028, _h/2 + _bw/2)) | bevel(all, 0.005, segs=1)
+_b_bot = box(_w + _bw*2, _bd, _bw, at=(0, 0.028, -_h/2 - _bw/2)) | bevel(all, 0.005, segs=1)
+_b_lft = box(_bw, _bd, _h + _bw*2, at=(-_w/2 - _bw/2, 0.028, 0)) | bevel(all, 0.005, segs=1)
+_b_rgt = box(_bw, _bd, _h + _bw*2, at=(_w/2 + _bw/2, 0.028, 0)) | bevel(all, 0.005, segs=1)
+
+brass_fillet = _b_top | add(_b_bot) | add(_b_lft) | add(_b_rgt)
+  | mat("monili_brass", color=(0.81, 0.67, 0.40), metallic=0.92, roughness=0.25)
+
+# Recessed backing board so frame has crisp museum shadow box depth
+backplate = box(_w + 0.04, 0.03, _h + 0.04, at=(0, -0.028, 0))
+  | mat("espresso_felt", color=(0.11, 0.09, 0.08), metallic=0.0, roughness=0.92)

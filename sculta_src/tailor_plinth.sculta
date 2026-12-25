@@ -1,0 +1,57 @@
+# Solomeo Couture Tailor's Bust on Honed Travertine Plinth (Z-up, meters)
+# Total height: ~1.92m — subtle architectural gallery sculpture
+
+# Dark bronze recessed shadow toe-kick
+toe = box(0.44, 0.44, 0.06, at=(0, 0, 0), z0=0)
+  | mat("smoked_bronze", color=(0.18, 0.15, 0.12), metallic=0.65, roughness=0.42)
+
+# Tall honed travertine pedestal
+pedestal = box(0.50, 0.50, 0.96, at=(0, 0, 0), z0=0.06)
+  | bevel(vertical, 0.025, segs=2)
+  | bevel(top_rim, 0.022, segs=2)
+  | mat("travertine", color=(0.83, 0.78, 0.69), metallic=0.0, roughness=0.62)
+
+# Thin brushed brass plinth cap plate
+cap_plate = box(0.42, 0.42, 0.022, at=(0, 0, 0), z0=1.02)
+  | bevel(all, 0.005, segs=1)
+  | mat("monili_brass", color=(0.80, 0.66, 0.40), metallic=0.92, roughness=0.25)
+
+# Turned brass floor flange & central sartorial stand pole
+stand_base = cyl(0.11, 0.03, segs=28, z0=1.04)
+  | add(cyl(0.022, 0.24, segs=20, z0=1.06))
+  | mat("monili_brass", color=(0.80, 0.66, 0.40), metallic=0.92, roughness=0.24)
+
+# Sculpted classical couture bust form (revolved silhouette, gently scaled along Y for realistic torso profile)
+bust = revolve([
+  (0.0, 1.24),
+  (0.15, 1.25),
+  (0.18, 1.32),
+  (0.145, 1.44),
+  (0.165, 1.56),
+  (0.215, 1.67),
+  (0.20, 1.75),
+  (0.13, 1.79),
+  (0.072, 1.81),
+  (0.068, 1.86),
+  (0.0, 1.86)
+], segs=36)
+  | scale(1.06, 0.64, 1.0)
+  | mat("oatmeal_linen", color=(0.86, 0.81, 0.72), metallic=0.0, roughness=0.88)
+
+# Turned walnut & brass neck finial cap
+finial = revolve([
+  (0.0, 1.855),
+  (0.070, 1.855),
+  (0.074, 1.875),
+  (0.052, 1.90),
+  (0.032, 1.925),
+  (0.044, 1.95),
+  (0.0, 1.965)
+], segs=24)
+  | mat("umbrian_walnut", color=(0.25, 0.16, 0.10), metallic=0.06, roughness=0.40)
+
+# Subtle brass waist tape collar (iconic tailor's mark)
+waist_band = torus(0.149, 0.008, segs=32, rings=12)
+  | scale(1.07, 0.65, 1.0)
+  | move(0, 0, 1.44)
+  | mat("monili_brass", color=(0.84, 0.70, 0.42), metallic=0.92, roughness=0.22)

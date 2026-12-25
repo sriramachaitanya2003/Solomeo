@@ -1,0 +1,38 @@
+# Museum Brushed-Brass Picture Light (Z-up, meters)
+# Mounts on wall at y=0, extends outward toward +Y, shines downward (-Z)
+
+# Oval wall backplate rosette
+backplate = box(0.32, 0.035, 0.11, at=(0, 0.018, 0))
+  | bevel(all, 0.012, segs=2)
+  | mat("antique_brass", color=(0.78, 0.63, 0.36), metallic=0.92, roughness=0.24)
+
+# Twin graceful gooseneck arms curving out and up over the artwork
+_tube_l = tube([
+  (-0.08, 0.02, 0.0),
+  (-0.10, 0.11, 0.055),
+  (-0.13, 0.22, 0.092),
+  (-0.15, 0.33, 0.082),
+  (-0.17, 0.41, 0.032),
+  (-0.18, 0.45, -0.02)
+], r=0.013)
+_tube_r = tube([
+  (0.08, 0.02, 0.0),
+  (0.10, 0.11, 0.055),
+  (0.13, 0.22, 0.092),
+  (0.15, 0.33, 0.082),
+  (0.17, 0.41, 0.032),
+  (0.18, 0.45, -0.02)
+], r=0.013)
+arms = _tube_l | add(_tube_r)
+  | mat("antique_brass", color=(0.82, 0.68, 0.40), metallic=0.92, roughness=0.22)
+
+# Cylindrical hooded brass lamp shade
+_shade_body = cyl(0.044, 0.88, segs=32, axis=x, at=(0, 0.45, -0.03))
+_shade_end_l = sphere(0.044, segs=24) | move(-0.44, 0.45, -0.03)
+_shade_end_r = sphere(0.044, segs=24) | move(0.44, 0.45, -0.03)
+lamp_shade = _shade_body | add(_shade_end_l) | add(_shade_end_r)
+  | mat("antique_brass", color=(0.80, 0.65, 0.38), metallic=0.92, roughness=0.22)
+
+# Warm glowing diffuser lens underneath shade
+diffuser = cyl(0.026, 0.78, segs=20, axis=x, at=(0, 0.45, -0.062))
+  | mat("warm_glow", color=(1.0, 0.91, 0.72), metallic=0.0, roughness=0.15)

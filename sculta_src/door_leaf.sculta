@@ -1,0 +1,48 @@
+# Carved Italian Walnut & Antique Brass Door Leaf (Z-up, meters)
+# Pivot edge sits cleanly at x=0 so rotating around Z/Y swings naturally on hinges!
+# Width: 1.50m (x in 0..1.50), Height: 3.85m (z in 0..3.85), Thickness: 0.14m
+
+_w = 1.50
+_h = 3.85
+_t = 0.14
+
+# Main solid walnut slab
+door_slab = box(_w, _t, _h, at=(_w/2, 0, 0), z0=0)
+  | bevel(vertical, 0.015, segs=2)
+  | mat("umbrian_walnut", color=(0.28, 0.18, 0.11), metallic=0.05, roughness=0.40)
+
+# Recessed decorative raised molding panels (lower, mid, upper) on both faces
+_panel_lo_f = box(_w - 0.36, 0.032, 0.96, at=(_w/2, -_t/2 - 0.012, 0.68)) | bevel(all, 0.012, segs=1)
+_panel_mid_f = box(_w - 0.36, 0.032, 1.12, at=(_w/2, -_t/2 - 0.012, 1.96)) | bevel(all, 0.012, segs=1)
+_panel_hi_f = box(_w - 0.36, 0.032, 0.72, at=(_w/2, -_t/2 - 0.012, 3.16)) | bevel(all, 0.012, segs=1)
+
+_panel_lo_b = box(_w - 0.36, 0.032, 0.96, at=(_w/2, _t/2 + 0.012, 0.68)) | bevel(all, 0.012, segs=1)
+_panel_mid_b = box(_w - 0.36, 0.032, 1.12, at=(_w/2, _t/2 + 0.012, 1.96)) | bevel(all, 0.012, segs=1)
+_panel_hi_b = box(_w - 0.36, 0.032, 0.72, at=(_w/2, _t/2 + 0.012, 3.16)) | bevel(all, 0.012, segs=1)
+
+panels = _panel_lo_f | add(_panel_mid_f) | add(_panel_hi_f) | add(_panel_lo_b) | add(_panel_mid_b) | add(_panel_hi_b)
+  | mat("walnut_trim", color=(0.35, 0.23, 0.14), metallic=0.06, roughness=0.36)
+
+# Antique brushed-brass Monili border trim strips & kickplate
+kickplate = box(_w - 0.04, _t + 0.024, 0.22, at=(_w/2, 0, 0), z0=0.0)
+  | mat("monili_brass", color=(0.80, 0.66, 0.39), metallic=0.92, roughness=0.26)
+
+# Sculpted tall vertical antique brass pull handle + rosette standoffs near meeting stile (x = _w - 0.16)
+_hx = _w - 0.17
+_bar_f = cyl(0.022, 0.78, segs=20, at=(_hx, -_t/2 - 0.11, 1.38))
+_stand_top_f = cyl(0.026, 0.11, segs=18, axis=y, at=(_hx, -_t/2 - 0.055, 1.66))
+_stand_bot_f = cyl(0.026, 0.11, segs=18, axis=y, at=(_hx, -_t/2 - 0.055, 1.10))
+_cap_top_f = sphere(0.024, segs=16) | move(_hx, -_t/2 - 0.11, 1.77)
+_cap_bot_f = sphere(0.024, segs=16) | move(_hx, -_t/2 - 0.11, 0.99)
+_esc_f = box(0.09, 0.016, 0.88, at=(_hx, -_t/2 - 0.008, 1.38)) | bevel(all, 0.004, segs=1)
+
+handle_front = _bar_f | add(_stand_top_f) | add(_stand_bot_f) | add(_cap_top_f) | add(_cap_bot_f) | add(_esc_f)
+  | mat("polished_brass", color=(0.88, 0.74, 0.45), metallic=0.95, roughness=0.18)
+
+# Matching brass lock plate / delicate center ring knocker
+_knocker = torus(0.085, 0.014, segs=28, rings=10) | rot(90, 0, 0) | move(_w/2, -_t/2 - 0.036, 1.96)
+  | mat("polished_brass", color=(0.88, 0.74, 0.45), metallic=0.95, roughness=0.18)
+
+# Brass hinge barrels along x=0
+_hinges = [cyl(0.028, 0.18, segs=16, at=(0, -_t/2 - 0.005, z)) for z in [0.55, 1.92, 3.25]]
+hinge_set = union(_hinges) | mat("smoked_bronze", color=(0.30, 0.23, 0.16), metallic=0.82, roughness=0.32)

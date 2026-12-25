@@ -1,0 +1,66 @@
+# Rotunda Centerpiece: Monili Rings & Cashmere Bobbin Sculpture (Z-up, meters)
+# Sits at the heart of the Oval Sanctuary of Solomeo
+
+# Stepped circular honed-travertine drum base
+drum_low = cyl(1.95, 0.24, segs=48, z0=0)
+  | bevel(top_rim, 0.04, segs=2)
+  | mat("travertine_dark", color=(0.68, 0.62, 0.52), metallic=0.0, roughness=0.70)
+
+drum_mid = cyl(1.52, 0.34, segs=48, z0=0.24)
+  | bevel(top_rim, 0.035, segs=2)
+  | mat("travertine", color=(0.82, 0.77, 0.68), metallic=0.0, roughness=0.62)
+
+brass_base_ring = torus(1.50, 0.025, segs=48, rings=14) | move(0, 0, 0.56)
+  | mat("monili_brass", color=(0.82, 0.68, 0.40), metallic=0.94, roughness=0.22)
+
+# Sculpted Umbrian walnut & brass loom pedestal pillar
+spindle_base = revolve([
+  (0.0, 0.58),
+  (0.56, 0.58),
+  (0.50, 0.68),
+  (0.28, 0.80),
+  (0.20, 1.05),
+  (0.24, 1.18),
+  (0.16, 1.24),
+  (0.0, 1.24)
+], segs=40)
+  | mat("smoked_bronze", color=(0.24, 0.19, 0.14), metallic=0.72, roughness=0.34)
+
+# Three interlocking brushed-brass Monili orbital rings with micro-bead accents
+ring_outer = torus(1.18, 0.038, segs=48, rings=16)
+  | rot(26, 18, 0)
+  | move(0, 0, 2.38)
+  | mat("monili_brass", color=(0.84, 0.70, 0.42), metallic=0.94, roughness=0.20)
+
+ring_mid = torus(0.92, 0.030, segs=48, rings=14)
+  | rot(-38, 42, 12)
+  | move(0, 0, 2.38)
+  | mat("antique_gold", color=(0.89, 0.77, 0.50), metallic=0.94, roughness=0.18)
+
+ring_inner = torus(0.68, 0.022, segs=40, rings=12)
+  | rot(62, -24, 30)
+  | move(0, 0, 2.38)
+  | mat("monili_brass", color=(0.84, 0.70, 0.42), metallic=0.94, roughness=0.22)
+
+# Monili micro-beads orbiting the outer horizontal halo
+_bead = sphere(0.042, segs=12, rings=8)
+_monili_beads = [
+  _bead | move(1.18 * cos(2 * pi * i / 18), 1.18 * sin(2 * pi * i / 18), 0)
+  for i in range(18)
+]
+monili_halo = union(_monili_beads)
+  | rot(26, 18, 0)
+  | move(0, 0, 2.38)
+  | mat("polished_brass", color=(0.94, 0.84, 0.62), metallic=0.96, roughness=0.14)
+
+# Central alabaster cashmere-cocoon bobbin core
+cocoon = revolve([
+  (0.0, 1.88),
+  (0.18, 1.94),
+  (0.32, 2.12),
+  (0.38, 2.38),
+  (0.32, 2.64),
+  (0.18, 2.82),
+  (0.0, 2.88)
+], segs=36)
+  | mat("alabaster_silk", color=(0.95, 0.91, 0.83), metallic=0.05, roughness=0.38)

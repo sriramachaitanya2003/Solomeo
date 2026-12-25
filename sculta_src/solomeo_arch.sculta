@@ -1,0 +1,87 @@
+# Solomeo Monumental Travertine Archway Portal (Z-up, meters)
+# Opening width: 4.8m (x in -2.4..2.4), spring height: 3.1m, arch radius: 2.4m (crown at z=5.5m)
+
+_wall_depth = 0.92
+_open_half = 2.4
+_spring_z = 3.1
+_pillar_w = 1.15
+_outer_half = _open_half + _pillar_w
+
+# Stepped travertine plinth bases (left & right)
+plinth_l = box(_pillar_w + 0.28, _wall_depth + 0.30, 0.38, at=(-(_open_half + _pillar_w/2), 0, 0), z0=0)
+  | bevel(top_rim, 0.04, segs=2)
+  | add(box(_pillar_w + 0.16, _wall_depth + 0.18, 0.24, at=(-(_open_half + _pillar_w/2), 0, 0), z0=0.38) | bevel(top_rim, 0.03, segs=2))
+  | mat("travertine_dark", color=(0.72, 0.66, 0.56), metallic=0.0, roughness=0.72)
+
+plinth_r = box(_pillar_w + 0.28, _wall_depth + 0.30, 0.38, at=((_open_half + _pillar_w/2), 0, 0), z0=0)
+  | bevel(top_rim, 0.04, segs=2)
+  | add(box(_pillar_w + 0.16, _wall_depth + 0.18, 0.24, at=((_open_half + _pillar_w/2), 0, 0), z0=0.38) | bevel(top_rim, 0.03, segs=2))
+  | mat("travertine_dark", color=(0.72, 0.66, 0.56), metallic=0.0, roughness=0.72)
+
+# Main masonry piers
+_pier_h = _spring_z - 0.62
+pier_l = box(_pillar_w, _wall_depth, _pier_h, at=(-(_open_half + _pillar_w/2), 0, 0), z0=0.62)
+  | bevel(vertical, 0.03, segs=2)
+  | mat("travertine", color=(0.82, 0.77, 0.68), metallic=0.0, roughness=0.66)
+
+pier_r = box(_pillar_w, _wall_depth, _pier_h, at=((_open_half + _pillar_w/2), 0, 0), z0=0.62)
+  | bevel(vertical, 0.03, segs=2)
+  | mat("travertine", color=(0.82, 0.77, 0.68), metallic=0.0, roughness=0.66)
+
+# Impost capitals at spring line
+cap_l = box(_pillar_w + 0.30, _wall_depth + 0.30, 0.22, at=(-(_open_half + _pillar_w/2), 0, 0), z0=_spring_z - 0.10)
+  | bevel(all, 0.035, segs=2)
+  | mat("travertine_light", color=(0.87, 0.82, 0.73), metallic=0.0, roughness=0.60)
+
+cap_r = box(_pillar_w + 0.30, _wall_depth + 0.30, 0.22, at=((_open_half + _pillar_w/2), 0, 0), z0=_spring_z - 0.10)
+  | bevel(all, 0.035, segs=2)
+  | mat("travertine_light", color=(0.87, 0.82, 0.73), metallic=0.0, roughness=0.60)
+
+# Sculpted arched surround (solid extrude2d arch block minus semi-circular portal cut)
+_arch_outer_r = _open_half + _pillar_w
+_arch_pts = [
+  (-_outer_half, _spring_z),
+  (-_outer_half, _spring_z + _arch_outer_r + 0.45),
+  (_outer_half, _spring_z + _arch_outer_r + 0.45),
+  (_outer_half, _spring_z)
+]
+_cut_pts = [(_open_half * cos(pi * i / 48), _spring_z + _open_half * sin(pi * i / 48)) for i in range(49)]
+_portal_cut = extrude2d(_cut_pts, z0=-1.0, z1=1.0) | rot(90, 0, 0) | move(0, 0, 0)
+
+# Build spandrel wall using arch voussoir blocks in XZ
+spandrel = box(_outer_half * 2, _wall_depth, _arch_outer_r + 0.25, at=(0, 0, 0), z0=_spring_z)
+  | cut(cyl(_open_half, _wall_depth + 0.6, segs=48, axis=y, at=(0, 0, _spring_z)))
+  | mat("travertine", color=(0.82, 0.77, 0.68), metallic=0.0, roughness=0.66)
+
+# Outer arch molded ring (voussoir collar) + brass inner reveal bead
+arch_ring = arc_tube(center=(0, -_wall_depth/2 - 0.02, _spring_z), rx=_open_half + 0.20, rz=_open_half + 0.20, start=0, end=180, r=0.14, segs=48)
+  | mat("travertine_light", color=(0.88, 0.83, 0.74), metallic=0.0, roughness=0.58)
+
+arch_ring_back = arc_tube(center=(0, _wall_depth/2 + 0.02, _spring_z), rx=_open_half + 0.20, rz=_open_half + 0.20, start=0, end=180, r=0.14, segs=48)
+  | mat("travertine_light", color=(0.88, 0.83, 0.74), metallic=0.0, roughness=0.58)
+
+brass_arch = arc_tube(center=(0, -_wall_depth/2 - 0.06, _spring_z), rx=_open_half + 0.03, rz=_open_half + 0.03, start=0, end=180, r=0.035, segs=48)
+  | mat("monili_brass", color=(0.79, 0.65, 0.39), metallic=0.90, roughness=0.26)
+
+# Brass vertical trim inlays along inner jambs
+brass_jamb_l = box(0.045, 0.055, _spring_z - 0.04, at=(-_open_half - 0.03, -_wall_depth/2 - 0.04, 0), z0=0.02)
+  | mat("monili_brass", color=(0.79, 0.65, 0.39), metallic=0.90, roughness=0.26)
+brass_jamb_r = box(0.045, 0.055, _spring_z - 0.04, at=(_open_half + 0.03, -_wall_depth/2 - 0.04, 0), z0=0.02)
+  | mat("monili_brass", color=(0.79, 0.65, 0.39), metallic=0.90, roughness=0.26)
+
+# Monumental keystone at crown of arch
+keystone = box(0.56, _wall_depth + 0.36, 0.78, at=(0, 0, _spring_z + _open_half + 0.22))
+  | bevel(all, 0.04, segs=2)
+  | mat("travertine_light", color=(0.89, 0.84, 0.75), metallic=0.0, roughness=0.56)
+
+# Upper classical cornice entablature
+cornice_base = box(_outer_half * 2 + 0.36, _wall_depth + 0.28, 0.22, at=(0, 0, 0), z0=_spring_z + _arch_outer_r + 0.22)
+  | bevel(all, 0.03, segs=2)
+  | mat("travertine_dark", color=(0.73, 0.67, 0.57), metallic=0.0, roughness=0.70)
+
+cornice_top = box(_outer_half * 2 + 0.68, _wall_depth + 0.54, 0.28, at=(0, 0, 0), z0=_spring_z + _arch_outer_r + 0.44)
+  | bevel(all, 0.04, segs=2)
+  | mat("travertine_light", color=(0.88, 0.83, 0.74), metallic=0.0, roughness=0.58)
+
+brass_frieze = box(_outer_half * 2 + 0.08, 0.04, 0.045, at=(0, -_wall_depth/2 - 0.14, 0), z0=_spring_z + _arch_outer_r + 0.32)
+  | mat("monili_brass", color=(0.79, 0.65, 0.39), metallic=0.90, roughness=0.26)

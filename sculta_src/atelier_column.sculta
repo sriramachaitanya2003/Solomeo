@@ -1,0 +1,57 @@
+# Neoclassical Umbrian Colonnade Column (Z-up, meters)
+# Height: 6.0m
+
+# Stepped square Attic plinth
+plinth = box(0.92, 0.92, 0.28, at=(0, 0, 0), z0=0)
+  | bevel(top_rim, 0.03, segs=2)
+  | mat("travertine_dark", color=(0.68, 0.62, 0.52), metallic=0.0, roughness=0.74)
+
+# Revolved Attic base (torus - scotia - torus)
+base_mold = revolve([
+  (0.0, 0.28),
+  (0.42, 0.28),
+  (0.44, 0.34),
+  (0.40, 0.40),
+  (0.35, 0.46),
+  (0.39, 0.52),
+  (0.36, 0.58),
+  (0.31, 0.62),
+  (0.0, 0.62)
+], segs=36)
+  | mat("travertine", color=(0.81, 0.76, 0.66), metallic=0.0, roughness=0.64)
+
+# Brass collar accent
+brass_ring_bot = torus(0.325, 0.018, segs=36, rings=14) | move(0, 0, 0.64)
+  | mat("monili_brass", color=(0.79, 0.65, 0.39), metallic=0.90, roughness=0.26)
+
+# Tapered column shaft with subtle entasis
+shaft = revolve([
+  (0.0, 0.62),
+  (0.31, 0.62),
+  (0.315, 1.8),
+  (0.295, 3.2),
+  (0.270, 4.6),
+  (0.255, 5.26),
+  (0.0, 5.26)
+], segs=36)
+  | mat("travertine_light", color=(0.84, 0.79, 0.70), metallic=0.0, roughness=0.62)
+
+# Necking astragal & Tuscan capital
+capital_round = revolve([
+  (0.0, 5.26),
+  (0.275, 5.26),
+  (0.295, 5.31),
+  (0.265, 5.37),
+  (0.33, 5.48),
+  (0.41, 5.60),
+  (0.42, 5.66),
+  (0.0, 5.66)
+], segs=36)
+  | mat("travertine", color=(0.81, 0.76, 0.66), metallic=0.0, roughness=0.64)
+
+brass_ring_top = torus(0.275, 0.016, segs=36, rings=14) | move(0, 0, 5.28)
+  | mat("monili_brass", color=(0.79, 0.65, 0.39), metallic=0.90, roughness=0.26)
+
+abacus = box(0.94, 0.94, 0.34, at=(0, 0, 0), z0=5.66)
+  | bevel(all, 0.03, segs=2)
+  | mat("travertine_dark", color=(0.70, 0.64, 0.54), metallic=0.0, roughness=0.72)

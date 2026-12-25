@@ -1,0 +1,20 @@
+# Italian Quiet-Luxury Salon Bench (Z-up, meters)
+# Width: 2.0m, Depth: 0.62m, Seat Height: 0.46m
+
+# Tapered smoked-bronze legs with brass ferrules
+_leg_pts = [(-0.82, -0.22), (0.82, -0.22), (-0.82, 0.22), (0.82, 0.22)]
+legs = union([cyl(0.026, 0.30, segs=20, at=(x, y, 0), z0=0) for x, y in _leg_pts])
+  | mat("smoked_bronze", color=(0.22, 0.18, 0.14), metallic=0.76, roughness=0.34)
+
+ferrules = union([cyl(0.028, 0.06, segs=20, at=(x, y, 0), z0=0) for x, y in _leg_pts])
+  | mat("monili_brass", color=(0.82, 0.68, 0.40), metallic=0.94, roughness=0.20)
+
+# Sculpted Umbrian walnut apron plinth
+apron = box(1.94, 0.56, 0.075, at=(0, 0, 0), z0=0.28)
+  | bevel(all, 0.016, segs=2)
+  | mat("umbrian_walnut", color=(0.30, 0.20, 0.12), metallic=0.04, roughness=0.40)
+
+# Plush beveled oatmeal boucle cashmere seat cushion
+cushion = box(1.90, 0.54, 0.14, at=(0, 0, 0), z0=0.345)
+  | bevel(all, 0.042, segs=3)
+  | mat("boucle_oatmeal", color=(0.88, 0.84, 0.76), metallic=0.0, roughness=0.96)

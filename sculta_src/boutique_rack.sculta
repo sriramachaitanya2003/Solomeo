@@ -1,0 +1,28 @@
+# Luxury Boutique Freestanding Brushed-Brass & Travertine Garment Rack (Z-up, meters)
+# Width: 2.10m, Height: 1.78m, Depth: 0.56m
+
+# Honed travertine weighted plinth base slab
+base_slab = box(2.14, 0.58, 0.10, at=(0, 0, 0), z0=0)
+  | bevel(all, 0.018, segs=2)
+  | mat("travertine", color=(0.84, 0.79, 0.70), metallic=0.0, roughness=0.62)
+
+# Subtle recessed brushed-brass inset shelf strip
+shelf_trim = box(1.96, 0.42, 0.016, at=(0, 0, 0), z0=0.10)
+  | mat("monili_brass", color=(0.80, 0.66, 0.39), metallic=0.92, roughness=0.25)
+
+# Twin vertical slender brass uprights + rounded top crossbar
+_post_l = cyl(0.024, 1.62, segs=24, at=(-0.94, 0, 0), z0=0.10)
+_post_r = cyl(0.024, 1.62, segs=24, at=(0.94, 0, 0), z0=0.10)
+_foot_l = cyl(0.062, 0.028, segs=24, at=(-0.94, 0, 0), z0=0.10)
+_foot_r = cyl(0.062, 0.028, segs=24, at=(0.94, 0, 0), z0=0.10)
+_rail = cyl(0.024, 1.94, segs=24, axis=x, at=(0, 0, 1.72))
+_elbow_l = sphere(0.026, segs=18) | move(-0.94, 0, 1.72)
+_elbow_r = sphere(0.026, segs=18) | move(0.94, 0, 1.72)
+
+brass_frame = _post_l | add(_post_r) | add(_foot_l) | add(_foot_r) | add(_rail) | add(_elbow_l) | add(_elbow_r)
+  | mat("monili_brass", color=(0.83, 0.69, 0.42), metallic=0.94, roughness=0.20)
+
+# Sculpted Umbrian walnut end-caps & lower support bar
+walnut_caps = box(0.06, 0.06, 0.06, at=(-0.99, 0, 1.72)) | bevel(all, 0.015, segs=2)
+  | add(box(0.06, 0.06, 0.06, at=(0.99, 0, 1.72)) | bevel(all, 0.015, segs=2))
+  | mat("umbrian_walnut", color=(0.28, 0.18, 0.11), metallic=0.04, roughness=0.42)
